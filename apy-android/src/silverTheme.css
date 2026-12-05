@@ -284,7 +284,8 @@ html[data-finish="silver"] .modal-dialog {
 }
 
 /* Element composition: stronger hierarchy, generous controls, unified geometry. */
-html[data-finish="silver"] .ledger-header { padding-block: .35rem 1.2rem; margin-bottom: 1.1rem; }
+/* Preserve top safe-area inset for Android edge-to-edge status bars. */
+html[data-finish="silver"] .ledger-header { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); padding-bottom: 1.2rem; margin-bottom: 1.1rem; }
 html[data-finish="silver"] .brand-section { gap: .7rem; }
 html[data-finish="silver"] .btn-header-action { border-radius: 15px; min-width: 42px; min-height: 42px; }
 html[data-finish="silver"] .week-navigator-ribbon { gap: .5rem; padding-block: .35rem .8rem; }
@@ -490,3 +491,15 @@ html[data-finish="silver"] .btn-status-action { border-radius:10px; border-color
 html[data-finish="silver"] .subject-periods-text { color:#c8d3e4; }
 html[data-finish="silver"] .subject-icon-box { border-radius:13px; }
 html[data-finish="silver"] .theme-choice.selected { border-color:#c5a6f5; }
+
+/* Avoid GPU compositing jank on mobile/Android WebView from stacked card blurs. */
+@media (max-width: 900px), (pointer: coarse) {
+  html[data-finish="silver"] .app-viewport :is(.ledger-card,.subject-item-card,.extra-record,.today-streak-card,.forecast-day-card,.quick-action-card,.today-hero-banner,.today-attendance-widget,.extra-classes,.forecast-hero-comparison,.schedule-period,.scenario-card),
+  html[data-finish="silver"] :is(.liquid-nav-container,.desktop-nav-links,.liquid-nav-bubble) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html[data-finish="silver"] :is(.liquid-nav-container,.desktop-nav-links) {
+    background: rgba(24, 27, 42, 0.94);
+  }
+}

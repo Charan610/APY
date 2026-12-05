@@ -439,10 +439,11 @@ export default function TodayTab({
         subj.attended = Math.max(0, (subj.attended || 0) + dAtt);
         subj.total = Math.max(0, (subj.total || 0) + dTot);
         const subjPct = subj.total > 0 ? Math.round((subj.attended / subj.total) * 10000) / 100 : 0;
+        const subjBelow = subj.total > 0 && (subj.attended * 4) < (subj.total * 3);
         subj.percentage = subjPct;
-        subj.is_below_threshold = subjPct < 75;
-        subj.safe_to_miss = subjPct >= 75 ? Math.max(0, Math.floor((subj.attended / 0.75) - subj.total)) : 0;
-        subj.must_attend_next = subjPct < 75 ? Math.max(0, Math.ceil((0.75 * subj.total - subj.attended) / 0.25)) : 0;
+        subj.is_below_threshold = subjBelow;
+        subj.safe_to_miss = (subj.total > 0 && !subjBelow) ? Math.max(0, Math.floor((subj.attended * 4 - subj.total * 3) / 3)) : 0;
+        subj.must_attend_next = subjBelow ? Math.max(0, (subj.total * 3) - (subj.attended * 4)) : 0;
       }
     }
 
@@ -453,10 +454,11 @@ export default function TodayTab({
     ov.logged_total = Math.max(0, (ov.logged_total || 0) + deltaTotal);
 
     const pct = ov.total > 0 ? Math.round((ov.attended / ov.total) * 10000) / 100 : 0;
+    const ovBelow = ov.total > 0 && (ov.attended * 4) < (ov.total * 3);
     ov.percentage = pct;
-    ov.is_below_threshold = pct < 75;
-    ov.safe_to_miss = pct >= 75 ? Math.max(0, Math.floor((ov.attended / 0.75) - ov.total)) : 0;
-    ov.must_attend_next = pct < 75 ? Math.max(0, Math.ceil((0.75 * ov.total - ov.attended) / 0.25)) : 0;
+    ov.is_below_threshold = ovBelow;
+    ov.safe_to_miss = (ov.total > 0 && !ovBelow) ? Math.max(0, Math.floor((ov.attended * 4 - ov.total * 3) / 3)) : 0;
+    ov.must_attend_next = ovBelow ? Math.max(0, (ov.total * 3) - (ov.attended * 4)) : 0;
 
     return baseSummary;
   };
@@ -551,7 +553,10 @@ export default function TodayTab({
       onAttendanceUpdated(optimisticSummary);
     }
 
-    queueBackgroundSync(currentDate, currentEntries);
+    const syncEntries = targetStatus === 'unmarked'
+      ? [...currentEntries, { block_id: blockId, status: 'unmarked', notes: null }]
+      : currentEntries;
+    queueBackgroundSync(currentDate, syncEntries);
   };
 
   const handleMarkAll = (status) => {
@@ -1011,7 +1016,7 @@ export default function TodayTab({
           No scheduled periods for {formattedDate.weekday}.
         </div>
       ) : (
-        <div>
+        <div className="subject-pc-grid">
           {currentBlocks.map((block) => {
             const status = getBlockStatus(block.id);
             const presentImpact = getBlockImpact(block.periods, 'present');

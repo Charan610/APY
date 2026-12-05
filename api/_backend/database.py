@@ -63,6 +63,8 @@ class TursoRow(dict):
 def _convert_param_to_turso_arg(p: Any) -> Dict[str, Any]:
     if p is None:
         return {"type": "null"}
+    elif isinstance(p, bool):
+        return {"type": "integer", "value": "1" if p else "0"}
     elif isinstance(p, int):
         return {"type": "integer", "value": str(p)}
     elif isinstance(p, float):
@@ -249,6 +251,41 @@ def get_turso_connection() -> TursoConnection:
 
 _local_schema_initialized = False
 _extra_classes_schema_initialized = False
+_notification_delivery_schema_initialized = False
+
+
+def ensure_notification_delivery_schema(conn, *, force=False):
+    """Add delivery receipts and scheduler health without modifying user data."""
+    global _notification_delivery_schema_initialized
+    if _notification_delivery_schema_initialized and not force:
+        return
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS notification_deliveries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            time_id INTEGER NOT NULL,
+            subscription_id INTEGER NOT NULL,
+            delivery_date TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('sending','sent','failed')),
+            attempts INTEGER NOT NULL DEFAULT 1,
+            claimed_at INTEGER NOT NULL,
+            delivered_at TEXT,
+            last_error TEXT,
+            UNIQUE(time_id, subscription_id, delivery_date),
+            FOREIGN KEY(time_id) REFERENCES notification_times(id) ON DELETE CASCADE,
+            FOREIGN KEY(subscription_id) REFERENCES notification_subscriptions(id) ON DELETE CASCADE
+        )
+    ''')
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS notification_scheduler_state (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            last_run_at TEXT,
+            last_success_at TEXT,
+            last_error TEXT,
+            last_sent_count INTEGER NOT NULL DEFAULT 0,
+            last_failed_count INTEGER NOT NULL DEFAULT 0
+        )
+    ''')
+    _notification_delivery_schema_initialized = True
 
 
 def ensure_extra_classes_schema(conn):
@@ -285,12 +322,14 @@ def get_db_connection():
             except Exception as e:
                 logger.warning(f"Turso auto-init schema notice: {e}")
         ensure_extra_classes_schema(conn)
+        ensure_notification_delivery_schema(conn)
         return conn
     else:
         conn = sqlite3.connect(DB_PATH, timeout=20.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         try:
             conn.execute("PRAGMA foreign_keys=ON;")
+            conn.execute("PRAGMA journal_mode=WAL;")
         except Exception:
             pass
             
@@ -311,6 +350,7 @@ def get_db_connection():
                 logger.warning(f"Auto-init DB check notice: {e}")
                 
         ensure_extra_classes_schema(conn)
+        ensure_notification_delivery_schema(conn)
         return conn
 
 @contextmanager
@@ -435,6 +475,7 @@ def init_db():
             """)
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_notif_times_user ON notification_times(user_id);")
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_notif_times_lookup ON notification_times(time_of_day);")
+            ensure_notification_delivery_schema(conn, force=True)
             
             # Safe non-destructive column migration for existing tables
             try:

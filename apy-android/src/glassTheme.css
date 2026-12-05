@@ -313,7 +313,8 @@ html[data-theme="sky"] .modal-dialog {
 }
 
 /* Element composition: stronger hierarchy, generous controls, unified geometry. */
-html[data-theme="sky"] .ledger-header { padding-block: .35rem 1.2rem; margin-bottom: 1.1rem; }
+/* Preserve top safe-area inset for Android edge-to-edge status bars. */
+html[data-theme="sky"] .ledger-header { padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)); padding-bottom: 1.2rem; margin-bottom: 1.1rem; }
 html[data-theme="sky"] .brand-section { gap: .7rem; }
 html[data-theme="sky"] .btn-header-action { border-radius: 15px; min-width: 42px; min-height: 42px; }
 html[data-theme="sky"] .week-navigator-ribbon { gap: .5rem; padding-block: .35rem .8rem; }
@@ -413,4 +414,16 @@ html[data-theme="sky"] .forecast-hero-comparison {
 @media (max-width: 580px) {
   html[data-theme="sky"] .forecast-view-switch { display: grid; grid-template-columns: 1fr 1fr; }
   html[data-theme="sky"] .forecast-view-switch > button { width: 100%; margin: 0 !important; min-height: 44px; }
+}
+
+/* Avoid GPU compositing jank on mobile/Android WebView from stacked card blurs. */
+@media (max-width: 900px), (pointer: coarse) {
+  html[data-theme="sky"] .app-viewport :is(.ledger-card,.subject-item-card,.extra-record,.today-streak-card,.forecast-day-card,.quick-action-card,.today-hero-banner,.today-attendance-widget,.extra-classes,.forecast-hero-comparison,.schedule-period,.scenario-card),
+  html[data-theme="sky"] :is(.liquid-nav-container,.desktop-nav-links,.liquid-nav-bubble) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  html[data-theme="sky"] :is(.liquid-nav-container,.desktop-nav-links) {
+    background: rgba(16, 48, 72, 0.94);
+  }
 }

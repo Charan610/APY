@@ -43,7 +43,7 @@ export default function SubjectGrid({ summary }) {
               </span>
             ) : (
               <span style={{ color: 'var(--teal)' }}>
-                You can safely miss <strong>{overall.safe_to_miss}</strong> periods while staying $\ge$ 75%.
+                You can safely miss <strong>{overall.safe_to_miss}</strong> periods while staying ≥ 75%.
               </span>
             )}
           </div>

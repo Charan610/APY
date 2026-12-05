@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
-import { api, getStoredUser, getAuthToken, setAuthToken, setStoredUser, checkIsAdmin } from './api';
+import { api, getClientPlatform, getStoredUser, getAuthToken, setAuthToken, setStoredUser, checkIsAdmin, hydrateNativeSession } from './api';
 import Header from './components/Header';
 import AuthModal from './components/AuthModal';
 import TodayTab from './components/TodayTab';
@@ -86,6 +86,8 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       window.__replayIntro = () => {
+        setActiveTab('today');
+        document.querySelector('.app-main-content')?.scrollTo({ top: 0, behavior: 'instant' });
         try { sessionStorage.removeItem('apy_intro_played'); } catch {}
         setIsHeaderBrandVisible(false);
         setIsWidgetVisible(false);
@@ -117,8 +119,10 @@ export default function App() {
       }
     }).catch(() => {});
 
-    // Sync device version
-    api.syncUserDevice('web', CURRENT_APP_VERSION).catch(() => {});
+    // Sync device version when authenticated
+    if (getAuthToken()) {
+      api.syncUserDevice(getClientPlatform(), CURRENT_APP_VERSION).catch(() => {});
+    }
 
     // Listen for auth expiration events
     const handleAuthExpired = () => {
@@ -208,7 +212,14 @@ export default function App() {
     // Immediate dismissal: never block UI on remote requests
     setLoading(false);
 
-    const token = getAuthToken();
+    let token = getAuthToken();
+    if (!token) {
+      const restored = await hydrateNativeSession();
+      token = restored?.token || null;
+      if (restored?.user) {
+        setUser(restored.user);
+      }
+    }
     if (!token) return;
 
     try {
@@ -292,8 +303,8 @@ export default function App() {
     setActiveTab('today');
     setShowNotifPrompt(false);
     setHasPlayedIntro(false);
-    setIntroStage('logo-center');
-    setIsHeaderSettled(false);
+    setIsHeaderBrandVisible(false);
+    setIsWidgetVisible(false);
     try {
       sessionStorage.removeItem('apy_intro_played');
     } catch {}

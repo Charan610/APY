@@ -185,3 +185,10 @@ export async function unsubscribeFromPush() {
   return null;
 }
 
+
+// Shared settings UI calls these only for the native application.
+export function captureNativeReminderSession() { return null; }
+export async function getNativeNotificationDiagnostics() { return null; }
+export async function openNativeExactAlarmSettings() { return null; }
+
+export function assertNativeReminderSession() {}

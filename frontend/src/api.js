@@ -1,6 +1,5 @@
 import { apiCache } from './utils/apiCache';
-
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+import { localDate } from './utils/localDate';
 
 export function getApiBase() {
   return localStorage.getItem('attendance_api_url') || import.meta.env.VITE_API_URL || '/api';
@@ -103,8 +102,9 @@ async function request(endpoint, options = {}, retried = false) {
   const timeoutMs = options.timeoutMs || 6000; // 6s timeout
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
+  const baseUrl = getApiBase();
   try {
-    const response = await fetch(`${API_BASE}${endpoint}`, {
+    const response = await fetch(`${baseUrl}${endpoint}`, {
       ...options,
       headers,
       signal: options.signal || controller.signal
@@ -254,7 +254,7 @@ export const api = {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `apy_attendance_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `apy_attendance_${localDate()}.csv`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);

@@ -303,6 +303,7 @@ def hash_token(token: str) -> str:
 def revoke_session_token(token: str, db_conn = None):
     """Revokes a session token server-side upon logout, invalidating it immediately."""
     t_hash = hash_token(token)
+    invalidate_user_cache(t_hash)
     def _do_revoke(cursor):
         try:
             cursor.execute("INSERT OR IGNORE INTO revoked_tokens (token_hash) VALUES (?)", (t_hash,))

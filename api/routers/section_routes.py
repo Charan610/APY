@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 from database import get_db
 from auth import get_current_user
+from routers.attendance_routes import invalidate_section_blocks_cache
 
 router = APIRouter(prefix="/sections", tags=["Sections"])
 
@@ -73,7 +74,7 @@ def get_section_timetable(section_id: int):
         }
 
 @router.post("/create")
-def create_section(req: CreateSectionRequest):
+def create_section(req: CreateSectionRequest, current_user: dict = Depends(get_current_user)):
     branch = req.branch.strip().upper()
     sec_label = req.section_label.strip().upper()
     
@@ -110,21 +111,59 @@ def create_section(req: CreateSectionRequest):
 
 @router.put("/{section_id}/timetable")
 def update_section_timetable(section_id: int, req: UpdateTimetableRequest, current_user: dict = Depends(get_current_user)):
+    if not current_user.get("is_admin") and current_user.get("section_id") != section_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only update your own section's timetable."
+        )
+
     with get_db() as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT id FROM sections WHERE id = ?", (section_id,))
         if not cursor.fetchone():
             raise HTTPException(status_code=404, detail="Section not found")
-            
-        # Delete old blocks and replace with new
-        cursor.execute("DELETE FROM timetable_blocks WHERE section_id = ?", (section_id,))
+
+        # Preserve existing block IDs for matching (weekday, order_index) slots so
+        # historical daily_logs are not cascade-deleted on timetable edits.
+        cursor.execute(
+            "SELECT id, weekday, order_index FROM timetable_blocks WHERE section_id = ?",
+            (section_id,)
+        )
+        existing_by_slot = {
+            (row["weekday"], row["order_index"]): row["id"]
+            for row in cursor.fetchall()
+        }
+        seen_slots = set()
+
         for blk in req.blocks:
-            cursor.execute(
-                """
-                INSERT INTO timetable_blocks (section_id, weekday, order_index, subject, periods)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (section_id, blk.weekday, blk.order_index, blk.subject.strip(), blk.periods)
-            )
-            
+            slot_key = (blk.weekday, blk.order_index)
+            seen_slots.add(slot_key)
+            clean_subject = blk.subject.strip()
+            existing_id = existing_by_slot.get(slot_key)
+            if existing_id is not None:
+                cursor.execute(
+                    """
+                    UPDATE timetable_blocks
+                    SET subject = ?, periods = ?
+                    WHERE id = ? AND section_id = ?
+                    """,
+                    (clean_subject, blk.periods, existing_id, section_id)
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO timetable_blocks (section_id, weekday, order_index, subject, periods)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (section_id, blk.weekday, blk.order_index, clean_subject, blk.periods)
+                )
+
+        removed_ids = [
+            block_id for slot_key, block_id in existing_by_slot.items()
+            if slot_key not in seen_slots
+        ]
+        for block_id in removed_ids:
+            cursor.execute("DELETE FROM timetable_blocks WHERE id = ? AND section_id = ?", (block_id, section_id))
+
+        invalidate_section_blocks_cache(section_id)
         return {"status": "success", "message": f"Timetable updated with {len(req.blocks)} blocks."}

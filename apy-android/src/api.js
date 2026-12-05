@@ -1,6 +1,7 @@
 import { nativeStorage } from './nativeStorage';
 import { Capacitor } from '@capacitor/core';
 import { apiCache } from './utils/apiCache';
+import { localDate } from './utils/localDate';
 
 let cachedApiUrl = localStorage.getItem('attendance_api_url') || import.meta.env.VITE_API_URL || 'https://apy-i1s1.vercel.app/api';
 
@@ -66,6 +67,28 @@ export function setAuthToken(token) {
     inMemoryToken = null;
     try { localStorage.removeItem('attendance_jwt_token'); } catch {}
     nativeStorage.setToken(null);
+  }
+}
+
+export async function hydrateNativeSession() {
+  try {
+    const [storedToken, storedUser, storedApiUrl] = await Promise.all([
+      getAuthToken() ? Promise.resolve(getAuthToken()) : nativeStorage.getToken(),
+      getStoredUser() ? Promise.resolve(getStoredUser()) : nativeStorage.getUser(),
+      nativeStorage.getApiUrl()
+    ]);
+    if (storedApiUrl && !storedApiUrl.includes('localhost') && !storedApiUrl.includes('127.0.0.1')) {
+      try { localStorage.setItem('attendance_api_url', storedApiUrl); } catch {}
+    }
+    if (storedToken) {
+      setAuthToken(storedToken);
+    }
+    if (storedUser) {
+      setStoredUser(storedUser);
+    }
+    return { token: getAuthToken(), user: getStoredUser() };
+  } catch {
+    return { token: getAuthToken(), user: getStoredUser() };
   }
 }
 
@@ -180,8 +203,8 @@ export const api = {
     } catch (e) {
       console.warn('Logout server note:', e);
     }
-    removeAuthToken();
-    removeStoredUser();
+    setAuthToken(null);
+    setStoredUser(null);
     apiCache.invalidate();
   },
   getMe: () => request('/auth/me'),
@@ -290,7 +313,7 @@ export const api = {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `apy_attendance_${new Date().toISOString().split('T')[0]}.csv`;
+    a.download = `apy_attendance_${localDate()}.csv`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);

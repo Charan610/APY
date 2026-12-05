@@ -405,12 +405,14 @@ def delete_my_account(
         cursor = conn.cursor()
         # Non-destructive cascaded cleanup
         cursor.execute("DELETE FROM daily_logs WHERE user_id = ?", (user_id,))
+        cursor.execute("DELETE FROM extra_classes WHERE user_id = ?", (user_id,))
         cursor.execute("DELETE FROM notification_times WHERE user_id = ?", (user_id,))
         cursor.execute("DELETE FROM notification_subscriptions WHERE user_id = ?", (user_id,))
         cursor.execute("DELETE FROM notification_preferences WHERE user_id = ?", (user_id,))
         cursor.execute("DELETE FROM login_sessions WHERE user_id = ?", (user_id,))
         cursor.execute("DELETE FROM users WHERE id = ?", (user_id,))
-        
+
+    invalidate_user_cache()
     if credentials and credentials.credentials:
         revoke_session_token(credentials.credentials)
 

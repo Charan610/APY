@@ -31,14 +31,15 @@ function DashboardTabComponent({ summary, user }) {
     must_attend_next: 0
   };
 
-  const getTier = (pct) => {
+  const getTier = (pct, tot) => {
+    if (!tot) return { label: 'No Logs Yet', icon: Layers, badgeClass: 'gold' };
     if (pct >= 85) return { label: 'Distinction (≥85%)', icon: Award, badgeClass: 'good' };
     if (pct >= 75) return { label: 'Safe Zone (≥75%)', icon: ShieldCheck, badgeClass: 'good' };
     if (pct >= 70) return { label: 'Borderline (70-74%)', icon: AlertTriangle, badgeClass: 'gold' };
     return { label: 'Detention Alert (<70%)', icon: ShieldAlert, badgeClass: 'bad' };
   };
 
-  const tier = useMemo(() => getTier(overall.percentage), [overall.percentage]);
+  const tier = useMemo(() => getTier(overall.percentage, overall.total), [overall.percentage, overall.total]);
   const TierIcon = tier.icon;
 
   const getSubjectIcon = (subjectName = '') => {
@@ -121,8 +122,15 @@ function DashboardTabComponent({ summary, user }) {
         </div>
 
         {/* Bunk strategy callout */}
-        <div className={`bunk-banner ${overall.is_below_threshold ? 'bad' : 'good'}`}>
-          {overall.is_below_threshold ? (
+        <div className={`bunk-banner ${overall.total === 0 ? 'good' : overall.is_below_threshold ? 'bad' : 'good'}`}>
+          {overall.total === 0 ? (
+            <>
+              <Layers size={20} />
+              <div>
+                <strong>No attendance logged yet.</strong> Mark your classes on the Today tab to start tracking.
+              </div>
+            </>
+          ) : overall.is_below_threshold ? (
             <>
               <ShieldAlert size={20} />
               <div>
@@ -133,7 +141,7 @@ function DashboardTabComponent({ summary, user }) {
             <>
               <CheckCircle2 size={20} />
               <div>
-                <strong>Safe to miss {overall.safe_to_miss} periods</strong> while maintaining compliance $\ge$ 75%.
+                <strong>Safe to miss {overall.safe_to_miss} periods</strong> while maintaining compliance ≥ 75%.
               </div>
             </>
           )}

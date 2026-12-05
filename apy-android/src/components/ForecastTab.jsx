@@ -34,6 +34,7 @@ export default function ForecastTab({ user }) {
   // Continuous multi-day forecast state
   const [summary, setSummary] = useState(null);
   const [timetableByDay, setTimetableByDay] = useState({});
+  const [futureLogsByDate, setFutureLogsByDate] = useState({});
   const [extraClasses, setExtraClasses] = useState([]);
   const [continuousError, setContinuousError] = useState('');
   const [continuousReload, setContinuousReload] = useState(0);
@@ -86,13 +87,15 @@ export default function ForecastTab({ user }) {
       start.setDate(start.getDate() + 1);
       const end = new Date();
       end.setDate(end.getDate() + FORECAST_HORIZON_DAYS);
-      const [sumRes, ttRes, extrasRes] = await Promise.all([
+      const [sumRes, ttRes, extrasRes, logsRes] = await Promise.all([
         api.getSummary(),
         user?.section_id ? api.getSectionTimetable(user.section_id) : Promise.resolve(null),
-        api.getExtraClasses(localDate(start), localDate(end))
+        api.getExtraClasses(localDate(start), localDate(end)),
+        api.getLogs(localDate(start), localDate(end)).catch(() => ({}))
       ]);
       if (!isActive()) return;
       setExtraClasses(extrasRes.extra_classes || Object.values(extrasRes.extra_classes_by_date || {}).flat());
+      setFutureLogsByDate(logsRes?.logs_by_date || {});
 
       if (sumRes) {
         setSummary(sumRes);
@@ -186,13 +189,19 @@ export default function ForecastTab({ user }) {
 
       let periods = 0;
       const blocks = timetableByDay[weekday] || [];
+      const markedIds = new Set(
+        (futureLogsByDate[dateStr] || [])
+          .filter(entry => entry.status === 'present' || entry.status === 'absent' || entry.status === 'holiday')
+          .map(entry => entry.block_id)
+      );
 
       if (weekday !== 0 && blocks.length > 0) {
+        const unmarkedBlocks = blocks.filter(b => !markedIds.has(b.id));
         if (selectedSubject === 'OVERALL' || !selectedSubject) {
-          periods = blocks.reduce((sum, b) => sum + (b.periods || 0), 0);
+          periods = unmarkedBlocks.reduce((sum, b) => sum + (b.periods || 0), 0);
         } else {
-          periods = blocks
-            .filter((b) => b.subject === selectedSubject)
+          periods = unmarkedBlocks
+            .filter((b) => b.subject.toLowerCase() === selectedSubject.toLowerCase())
             .reduce((sum, b) => sum + (b.periods || 0), 0);
         }
       }
@@ -218,7 +227,7 @@ export default function ForecastTab({ user }) {
     }
 
     return days;
-  }, [timetableByDay, selectedSubject, extraClasses]);
+  }, [timetableByDay, selectedSubject, extraClasses, futureLogsByDate]);
 
   // Compute continuous multi-day projections sequentially across all days
   const multiDayProjections = useMemo(() => {
@@ -384,22 +393,36 @@ export default function ForecastTab({ user }) {
   const snapshotSummary = useMemo(() => {
     if (!forecastData?.blocks || !forecastData.blocks.length) return null;
     const blocks = forecastData.blocks;
-    const currentOverall = blocks[0]?.current_overall_pct || 0;
-    
-    // Average or combined outcome
-    const avgPresent = blocks.reduce((sum, b) => sum + (b.overall_if_present || currentOverall), 0) / blocks.length;
-    const avgAbsent = blocks.reduce((sum, b) => sum + (b.overall_if_absent || currentOverall), 0) / blocks.length;
+    const ds = forecastData.day_summary;
+    if (ds) {
+      const currentOverall = ds.current_overall_pct ?? 0;
+      return {
+        currentOverall,
+        bestOutcome: ds.best_overall_pct ?? currentOverall,
+        worstOutcome: ds.worst_overall_pct ?? currentOverall,
+        bestDelta: (ds.best_overall_pct ?? currentOverall) - currentOverall,
+        worstDelta: (ds.worst_overall_pct ?? currentOverall) - currentOverall,
+        totalDayPeriods: ds.total_day_periods ?? blocks.reduce((sum, b) => sum + (b.periods || 0), 0)
+      };
+    }
+
     const totalDayPeriods = blocks.reduce((sum, b) => sum + (b.periods || 0), 0);
+    const currentOverall = blocks[0]?.current_overall_pct ?? 0;
+    const baseAtt = summary?.overall?.attended ?? 0;
+    const baseTot = summary?.overall?.total ?? 0;
+    const denom = baseTot + totalDayPeriods;
+    const bestOutcome = denom > 0 ? ((baseAtt + totalDayPeriods) / denom) * 100 : currentOverall;
+    const worstOutcome = denom > 0 ? (baseAtt / denom) * 100 : currentOverall;
 
     return {
       currentOverall,
-      bestOutcome: avgPresent,
-      worstOutcome: avgAbsent,
-      bestDelta: avgPresent - currentOverall,
-      worstDelta: avgAbsent - currentOverall,
+      bestOutcome,
+      worstOutcome,
+      bestDelta: bestOutcome - currentOverall,
+      worstDelta: worstOutcome - currentOverall,
       totalDayPeriods
     };
-  }, [forecastData]);
+  }, [forecastData, summary]);
 
   return (
     <div>
@@ -695,7 +718,7 @@ export default function ForecastTab({ user }) {
                       <div className="fat-overview-label">Best Case (All Present)</div>
                       <div className="fat-overview-pct">{snapshotSummary.bestOutcome.toFixed(2)}%</div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--good)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                        +{snapshotSummary.bestDelta.toFixed(2)}% lift across {snapshotSummary.totalDayPeriods} periods
+                        {snapshotSummary.bestDelta >= 0 ? '+' : ''}{snapshotSummary.bestDelta.toFixed(2)}% lift across {snapshotSummary.totalDayPeriods} periods
                       </div>
                     </div>
 
@@ -793,32 +816,41 @@ export default function ForecastTab({ user }) {
               <div className="hero-figure-group" style={{ margin: '0.5rem 0 1rem' }}>
                 <div>
                   <div className="hero-number">
-                    {targetResult.required_periods || 0}
+                    {targetResult.status === 'unreachable' ? '—' : (targetResult.periods_needed ?? 0)}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--ink-soft)', fontFamily: 'var(--font-mono)' }}>
-                    Consecutive periods needed to achieve {targetPct}%
+                    {targetResult.status === 'unreachable'
+                      ? `Target ${targetPct}% unreachable after missed classes`
+                      : `Consecutive periods needed to achieve ${targetPct}%`}
                   </div>
                 </div>
 
                 <div style={{ textAlign: 'right', fontSize: '0.8rem', color: 'var(--ink-soft)', fontFamily: 'var(--font-mono)' }}>
                   <div>Current: <strong>{targetResult.current_percentage?.toFixed(2)}%</strong></div>
-                  <div>Estimated Date: <strong>{targetResult.target_date || 'In progress'}</strong></div>
+                  <div>Estimated Date: <strong>{targetResult.projected_date || (targetResult.status === 'above_target' ? 'Achieved' : targetResult.status === 'unreachable' ? 'Unreachable' : 'Beyond 90 days')}</strong></div>
                 </div>
               </div>
 
-              <div className={`bunk-banner ${targetResult.required_periods > 0 ? 'bad' : 'good'}`}>
-                {targetResult.required_periods > 0 ? (
+              <div className={`bunk-banner ${(targetResult.status === 'unreachable' || (targetResult.periods_needed ?? 0) > 0) ? 'bad' : 'good'}`}>
+                {targetResult.status === 'unreachable' ? (
                   <>
                     <AlertTriangle size={18} />
                     <div>
-                      You need to attend <strong>{targetResult.required_periods} periods</strong> in a row without absence to reach {targetPct}%.
+                      {targetResult.message || `${targetPct}% attendance cannot be reached once a class has been missed.`}
+                    </div>
+                  </>
+                ) : (targetResult.periods_needed ?? 0) > 0 ? (
+                  <>
+                    <AlertTriangle size={18} />
+                    <div>
+                      You need to attend <strong>{targetResult.periods_needed} periods</strong> in a row without absence to reach {targetPct}%.
                     </div>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 size={18} />
                     <div>
-                      You have already surpassed {targetPct}%! Buffer safe.
+                      You have already surpassed {targetPct}%! {targetResult.safe_to_miss > 0 ? `Safe to miss ${targetResult.safe_to_miss} periods.` : 'Buffer safe.'}
                     </div>
                   </>
                 )}

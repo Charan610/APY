@@ -20,9 +20,11 @@
   --accent-gold: #BC8D4B;
   --accent-gold-dark: #966D37;
   --accent-gold-soft: rgba(188, 141, 75, 0.12);
+  --gold-soft: var(--accent-gold-soft);
   --accent-gold-border: rgba(188, 141, 75, 0.34);
   
   --good: #237459;
+  --accent-emerald: var(--good);
   --good-soft: rgba(35, 116, 89, 0.10);
   --good-border: rgba(35, 116, 89, 0.25);
   
@@ -101,7 +103,7 @@ h1, h2, h3, h4, .heading-ledger {
   max-width: 520px;
   margin: 0 auto;
   min-height: 100vh;
-  padding: 1rem 1rem 6.5rem 1rem;
+  padding: 1rem 1rem calc(6.5rem + env(safe-area-inset-bottom, 0px)) 1rem;
   position: relative;
   overflow-x: hidden;
   border-left: 1px solid var(--rule);
@@ -115,7 +117,7 @@ h1, h2, h3, h4, .heading-ledger {
    ========================================================= */
 .ledger-header {
   position: relative;
-  z-index: 2100;
+  z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2590,12 +2592,13 @@ html {
 }
 
 .settings-tab-button {
+  position: relative;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.45rem 0.3rem;
   gap: 0.3rem;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.15;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -2630,12 +2633,12 @@ html {
 
 @media (min-width: 620px) {
   .settings-tabs {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .settings-tab-button {
-    min-height: 42px;
-    font-size: 0.74rem;
+    min-height: 44px;
+    font-size: 0.75rem;
   }
 }
 
@@ -2665,6 +2668,144 @@ html {
 @media (min-width: 768px) {
   .settings-dialog {
     max-height: calc(100dvh - 48px) !important;
+  }
+}
+
+/* Hide floating bottom nav when mobile soft keyboard opens */
+@media (max-height: 480px) and (max-width: 767px) {
+  .liquid-nav-container {
+    display: none;
+  }
+}
+
+/* TimetableBuilder & Missing Shared UI Primitives */
+.form-help {
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.builder-day-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 520px) {
+  .builder-day-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.builder-day-tab {
+  min-height: 44px;
+  padding: 0.45rem 0.4rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+  color: var(--ink-soft);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.builder-day-tab.active {
+  background: var(--brand-forest);
+  border-color: var(--brand-forest);
+  color: #FFFFFF;
+}
+
+.builder-block-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.form-input,
+.form-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule-strong);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-family: var(--font-sans);
+}
+
+.btn-danger {
+  background: var(--bad-soft);
+  color: var(--bad);
+  border: 1px solid var(--bad-border);
+}
+
+.btn-icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem;
+}
+
+.block-index-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 24px;
+  padding: 0 0.4rem;
+  border-radius: var(--radius-full);
+  background: var(--accent-gold-soft);
+  color: var(--accent-gold-dark);
+  border: 1px solid var(--accent-gold-border);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.skeleton-pulse-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background: var(--rule);
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.spin,
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+@media (max-width: 580px) {
+  .forecast-view-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn-status-action,
+  .btn-header-action {
+    min-height: 44px;
   }
 }
 

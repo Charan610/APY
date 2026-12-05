@@ -2,6 +2,7 @@ import math
 import csv
 import io
 import time
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from datetime import date, datetime, timedelta
 from typing import List, Optional, Dict, Literal
 from fastapi import APIRouter, HTTPException, Depends, Query, status
@@ -21,6 +22,13 @@ def get_section_block_ids(cursor, section_id: int) -> set:
     block_ids = {r["id"] for r in cursor.fetchall()}
     _SECTION_BLOCKS_CACHE[section_id] = (time.time(), block_ids)
     return block_ids
+
+
+def invalidate_section_blocks_cache(section_id: Optional[int] = None):
+    if section_id is None:
+        _SECTION_BLOCKS_CACHE.clear()
+    else:
+        _SECTION_BLOCKS_CACHE.pop(section_id, None)
 
 try:
     from zoneinfo import ZoneInfo
@@ -210,13 +218,13 @@ def calculate_bunk_stats(attended: int, total: int) -> dict:
             "safe_to_miss": 0,
             "must_attend_next": 0
         }
-        
+
     pct = round((attended / total) * 100, 2)
-    is_below = pct < 75.0
-    
-    if pct >= 75.0:
-        # safe_to_miss = floor(a / 0.75 - t)
-        safe = math.floor((attended / 0.75) - total)
+    is_below = (attended * 4) < (total * 3)
+
+    if not is_below:
+        # Exact integer arithmetic for >= 75%: floor((4a - 3t) / 3)
+        safe = (attended * 4 - total * 3) // 3
         return {
             "percentage": pct,
             "is_below_threshold": False,
@@ -224,8 +232,8 @@ def calculate_bunk_stats(attended: int, total: int) -> dict:
             "must_attend_next": 0
         }
     else:
-        # must_attend_next = ceil((0.75 * t - a) / 0.25)
-        needed = math.ceil((0.75 * total - attended) / 0.25)
+        # Exact integer arithmetic to reach 75%: 3t - 4a
+        needed = (total * 3) - (attended * 4)
         return {
             "percentage": pct,
             "is_below_threshold": True,
@@ -506,6 +514,18 @@ def forecast_attendance(
             (current_user["section_id"], weekday)
         )
         blocks = [dict(row) for row in cursor.fetchall()]
+        cursor.execute(
+            """
+            SELECT block_id, status FROM daily_logs
+            WHERE user_id = ? AND log_date = ? AND (log_date > ? OR ? IS NULL)
+            """,
+            (current_user["id"], target_date, current_user.get("baseline_date"), current_user.get("baseline_date"))
+        )
+        logged_status_by_block = {row["block_id"]: row["status"] for row in cursor.fetchall()}
+        for b in blocks:
+            if b["id"] in logged_status_by_block:
+                b["status"] = logged_status_by_block[b["id"]]
+
         cursor.execute('''
             SELECT id, subject, periods, status, session FROM extra_classes
             WHERE user_id = ? AND log_date = ? AND (log_date > ? OR ? IS NULL)
@@ -556,12 +576,27 @@ def forecast_attendance(
             })
             
         day_names = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        total_day_periods = sum(b["periods"] for b in blocks)
+        day_logged_att = sum(b["periods"] for b in blocks if b.get("status") == "present")
+        day_logged_tot = sum(b["periods"] for b in blocks if b.get("status") in ("present", "absent"))
+        day_base_att = current_overall_att - day_logged_att
+        day_base_tot = current_overall_tot - day_logged_tot
+        day_denom = day_base_tot + total_day_periods
+        best_overall_pct = round(((day_base_att + total_day_periods) / day_denom) * 100, 2) if day_denom > 0 else 0.0
+        worst_overall_pct = round((day_base_att / day_denom) * 100, 2) if day_denom > 0 else 0.0
+
         return {
             "target_date": target_date,
             "weekday": weekday,
             "day_name": day_names[weekday],
             "is_holiday": weekday == 0 and not extra_blocks,
-            "blocks": forecast_blocks
+            "blocks": forecast_blocks,
+            "day_summary": {
+                "current_overall_pct": summary["overall"]["percentage"],
+                "best_overall_pct": best_overall_pct,
+                "worst_overall_pct": worst_overall_pct,
+                "total_day_periods": total_day_periods
+            }
         }
 
 @router.get("/target-calculator")
@@ -578,7 +613,7 @@ def calculate_attendance_target(
         att = summary["overall"]["attended"]
         tot = summary["overall"]["total"]
         current_pct = summary["overall"]["percentage"]
-        p = target_percentage / 100.0
+        target_dec = Decimal(str(target_percentage))
 
         if tot == 0:
             return {
@@ -591,8 +626,13 @@ def calculate_attendance_target(
                 "message": "No attendance logged yet."
             }
 
-        if current_pct >= target_percentage:
-            safe_bunks = math.floor((att / p) - tot) if p > 0 else 0
+        is_above_or_equal = (Decimal(att) * Decimal(100)) >= (target_dec * Decimal(tot))
+
+        if is_above_or_equal:
+            safe_bunks = int(
+                ((Decimal(att) * Decimal(100) - target_dec * Decimal(tot)) / target_dec)
+                .to_integral_value(rounding=ROUND_FLOOR)
+            )
             return {
                 "target_percentage": target_percentage,
                 "current_percentage": current_pct,
@@ -602,8 +642,21 @@ def calculate_attendance_target(
                 "projected_date": None,
                 "message": f"Currently at {current_pct}%, safely above {target_percentage}%. You can safely miss {max(0, safe_bunks)} periods."
             }
+        elif target_dec >= Decimal(100):
+            return {
+                "target_percentage": target_percentage,
+                "current_percentage": current_pct,
+                "status": "unreachable",
+                "periods_needed": None,
+                "safe_to_miss": 0,
+                "projected_date": None,
+                "message": "100% attendance cannot be reached once any period has been missed."
+            }
         else:
-            needed = math.ceil((p * tot - att) / (1.0 - p))
+            needed = int(
+                ((target_dec * Decimal(tot) - Decimal(att) * Decimal(100)) / (Decimal(100) - target_dec))
+                .to_integral_value(rounding=ROUND_CEILING)
+            )
             needed = max(1, needed)
 
             # Look up weekly timetable distribution

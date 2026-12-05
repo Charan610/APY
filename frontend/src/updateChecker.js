@@ -110,10 +110,12 @@ export async function checkForAppUpdate(force = false) {
     // 2. Fallback to backend /api/notifications/latest-apk if GitHub unreachable or rate limited
     if (!releaseData) {
       try {
-        const backendBase = (typeof window !== 'undefined' && window.__BACKEND_URL__) 
-          || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) 
+        const rawBase = (typeof window !== 'undefined' && window.__BACKEND_URL__)
+          || (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL)
           || '';
-        const apiResp = await fetch(`${backendBase}/api/notifications/latest-apk`, {
+        const cleanBase = String(rawBase).replace(/\/+$/, '');
+        const apiRoot = cleanBase.endsWith('/api') ? cleanBase : `${cleanBase}/api`;
+        const apiResp = await fetch(`${apiRoot}/notifications/latest-apk`, {
           headers: { 'Accept': 'application/json' }
         });
         if (apiResp.ok) {

@@ -64,6 +64,9 @@ def send_push_notification(subscription: Dict[str, Any], payload: Dict[str, Any]
     Automatically logs push service response and cleans up HTTP 404 / 410 expired endpoints.
     Returns: (success: bool, status_code: Optional[int], message: str)
     """
+    from reminder_delivery import is_native_subscription
+    if is_native_subscription(subscription.get("endpoint", "")):
+        return (False, None, "Android reminders are scheduled on-device, not sent as Web Push.")
     if not HAS_WEBPUSH or webpush is None:
         logger.warning("[WebPush] pywebpush not available in this environment.")
         return (False, None, "Web Push library not loaded in this environment.")
@@ -82,7 +85,9 @@ def send_push_notification(subscription: Dict[str, Any], payload: Dict[str, Any]
             data=json.dumps(payload),
             vapid_private_key=VAPID_PEM_PATH if os.path.exists(VAPID_PEM_PATH) else VAPID_PRIVATE_PEM,
             vapid_claims=VAPID_CLAIMS,
-            ttl=3600
+            ttl=3600,
+            timeout=10,
+            headers={'Urgency': 'high'},
         )
         status_code = resp.status_code if resp else 201
         logger.info(f"[WebPush] Successfully delivered push to {subscription['endpoint'][:40]}... (Status: {status_code})")
@@ -110,93 +115,10 @@ def send_push_notification(subscription: Dict[str, Any], payload: Dict[str, Any]
         logger.error(f"[WebPush] Unexpected push error: {type(ex).__name__} - {ex}")
         return (False, None, str(ex))
 
-def dispatch_scheduled_reminders(target_time_str: Optional[str] = None) -> Dict[str, Any]:
-    """
-    Finds all users whose reminder time is due (<= current IST time) and has not yet been sent today,
-    then dispatches the Web Push notification and records today's date in last_sent_date.
-    """
-    from database import get_db
-    ist = pytz.timezone("Asia/Kolkata")
-    now_ist = datetime.now(ist)
-    current_time_str = now_ist.strftime("%H:%M")
-    today_date_str = now_ist.strftime("%Y-%m-%d")
-    
-    check_time_str = target_time_str if target_time_str else current_time_str
-    logger.info(f"[Scheduler Heartbeat] Checking attendance reminders for IST time: {check_time_str} (Date: {today_date_str})")
+def dispatch_scheduled_reminders(target_time_str=None, *, now=None, dry_run=False):
+    from reminder_delivery import dispatch_reminders
+    return dispatch_reminders(target_time_str, now=now, dry_run=dry_run)
 
-    results = {
-        "ist_time": check_time_str,
-        "date": today_date_str,
-        "matched_reminders": 0,
-        "notifications_sent": 0,
-        "failed": 0
-    }
-
-    payload = {
-        "title": "Attendance Tracker ⏰",
-        "body": "Did you attend your classes today? Tap to record your attendance.",
-        "url": "/?tab=today",
-        "timestamp": int(now_ist.timestamp() * 1000)
-    }
-
-    try:
-        with get_db() as db:
-            cursor = db.cursor()
-            
-            if target_time_str:
-                cursor.execute("""
-                    SELECT nt.id as time_id, nt.user_id, u.register_number, nt.time_of_day, nt.label
-                    FROM notification_times nt
-                    JOIN notification_preferences np ON nt.user_id = np.user_id
-                    JOIN users u ON nt.user_id = u.id
-                    WHERE np.enabled = 1 
-                      AND nt.time_of_day = ?
-                      AND (nt.last_sent_date IS NULL OR nt.last_sent_date != ?)
-                """, (target_time_str, today_date_str))
-            else:
-                cursor.execute("""
-                    SELECT nt.id as time_id, nt.user_id, u.register_number, nt.time_of_day, nt.label
-                    FROM notification_times nt
-                    JOIN notification_preferences np ON nt.user_id = np.user_id
-                    JOIN users u ON nt.user_id = u.id
-                    WHERE np.enabled = 1 
-                      AND nt.time_of_day <= ?
-                      AND (nt.last_sent_date IS NULL OR nt.last_sent_date != ?)
-                """, (current_time_str, today_date_str))
-
-            reminders = cursor.fetchall()
-            results["matched_reminders"] = len(reminders)
-
-            for item in reminders:
-                time_id = item["time_id"]
-                user_id = item["user_id"]
-
-                cursor.execute("""
-                    SELECT id, user_id, endpoint, keys_p256dh, keys_auth
-                    FROM notification_subscriptions
-                    WHERE user_id = ?
-                """, (user_id,))
-                subs = cursor.fetchall()
-
-                for sub in subs:
-                    success, code, msg = send_push_notification(dict(sub), payload)
-                    if success:
-                        results["notifications_sent"] += 1
-                    else:
-                        results["failed"] += 1
-
-                # Mark last_sent_date to prevent duplicate deliveries today
-                cursor.execute(
-                    "UPDATE notification_times SET last_sent_date = ? WHERE id = ?",
-                    (today_date_str, time_id)
-                )
-
-        logger.info(f"[Scheduler Heartbeat Result] Matched: {results['matched_reminders']}, Sent: {results['notifications_sent']}, Failed: {results['failed']}")
-    except Exception as e:
-        logger.error(f"[Scheduler Error] Error during reminder dispatch: {e}")
-        results["error"] = str(e)
-
-    return results
 
 def broadcast_apk_update_notification(
     version: str,
@@ -233,6 +155,7 @@ def broadcast_apk_update_notification(
         "version": clean_version,
         "apk_url": clean_url,
         "total_targets": 0,
+        "native_registrations": 0,
         "notifications_sent": 0,
         "failed": 0
     }
@@ -251,9 +174,10 @@ def broadcast_apk_update_notification(
 
             for sub in subs:
                 sub_dict = dict(sub)
-                # If endpoint is native android marker, it receives via in-app/local notifications
-                if sub_dict.get("endpoint") == "android-native":
-                    results["notifications_sent"] += 1
+                from reminder_delivery import is_native_subscription
+                if is_native_subscription(sub_dict.get("endpoint", "")):
+                    # Registration is not proof of a remote Android delivery.
+                    results["native_registrations"] += 1
                     continue
 
                 success, code, msg = send_push_notification(sub_dict, payload)

@@ -370,6 +370,7 @@ def get_platform_stats(admin_user: dict = Depends(get_current_admin_user)):
         cursor.execute("""
             SELECT u.register_number, MAX(s.last_seen_at) as last_seen
             FROM users u
+            JOIN login_sessions s ON u.id = s.user_id
             WHERE u.id IN (SELECT user_id FROM login_sessions WHERE platform = 'android')
             AND u.id IN (SELECT user_id FROM login_sessions WHERE platform = 'web')
             GROUP BY u.id

@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
+from pydantic import BaseModel, Field, model_validator
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 import re
+import os
+import hmac
 from database import get_db
+from reminder_delivery import is_native_subscription, scheduler_status
 from auth import get_current_user
 from notifications import (
     get_vapid_public_key,
@@ -16,21 +19,27 @@ from notifications import (
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 class NotificationTimeItem(BaseModel):
-    time_of_day: str = Field(..., example="09:00", pattern=r"^\d{2}:\d{2}$")
-    label: Optional[str] = None
+    time_of_day: str = Field(..., pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    label: Optional[str] = Field(None, max_length=100)
     is_prebuilt: bool = False
 
 class NotificationPreferencesRequest(BaseModel):
     enabled: bool
-    times: List[NotificationTimeItem] = []
+    times: List[NotificationTimeItem] = Field(default_factory=list, max_length=48)
 
 class PushSubscriptionKeys(BaseModel):
-    p256dh: str
-    auth: str
+    p256dh: str = ''
+    auth: str = ''
 
 class PushSubscriptionRequest(BaseModel):
-    endpoint: str
+    endpoint: str = Field(..., min_length=1, max_length=2048)
     keys: PushSubscriptionKeys
+
+    @model_validator(mode='after')
+    def validate_web_keys(self):
+        if not is_native_subscription(self.endpoint) and (not self.keys.p256dh or not self.keys.auth):
+            raise ValueError('Browser push subscriptions require encryption keys.')
+        return self
 
 class UnsubscribeRequest(BaseModel):
     endpoint: Optional[str] = None
@@ -67,8 +76,10 @@ def get_notification_config(current_user: dict = Depends(get_current_user)):
         ]
 
         # Check subscription count
-        cursor.execute("SELECT COUNT(*) as count FROM notification_subscriptions WHERE user_id = ?", (user_id,))
+        cursor.execute("SELECT COUNT(*) as count FROM notification_subscriptions WHERE user_id = ? AND endpoint <> 'android-native' AND endpoint NOT LIKE 'android-native:%'", (user_id,))
         sub_count = cursor.fetchone()["count"]
+        cursor.execute("SELECT COUNT(*) as count FROM notification_subscriptions WHERE user_id = ? AND (endpoint = 'android-native' OR endpoint LIKE 'android-native:%')", (user_id,))
+        native_count = cursor.fetchone()['count']
 
     return {
         "vapid_public_key": public_key,
@@ -76,7 +87,10 @@ def get_notification_config(current_user: dict = Depends(get_current_user)):
         "enabled": enabled,
         "prebuilt_options": PREBUILT_TIMES,
         "active_times": active_times,
-        "subscription_count": sub_count
+        "subscription_count": sub_count,
+        "browser_subscription_count": sub_count,
+        "native_registration_count": native_count,
+        "scheduler_status": scheduler_status(),
     }
 
 @router.post("/preferences")
@@ -105,25 +119,22 @@ def update_notification_preferences(
                 VALUES (?, ?)
             """, (user_id, 1 if req.enabled else 0))
 
-        # Clear existing times and insert fresh ones in a single batch
-        cursor.execute("DELETE FROM notification_times WHERE user_id = ?", (user_id,))
-        
-        if req.times:
-            time_params = [
-                (user_id, t.time_of_day, t.label or "", 1 if t.is_prebuilt else 0)
-                for t in req.times
-            ]
-            if hasattr(cursor, "executemany"):
-                cursor.executemany("""
-                    INSERT INTO notification_times (user_id, time_of_day, label, is_prebuilt)
-                    VALUES (?, ?, ?, ?)
-                """, time_params)
-            else:
-                for tp in time_params:
-                    cursor.execute("""
-                        INSERT INTO notification_times (user_id, time_of_day, label, is_prebuilt)
-                        VALUES (?, ?, ?, ?)
-                    """, tp)
+        # Keep unchanged identities and delivery receipts when preferences are saved.
+        times = {}
+        for item in req.times:
+            if item.time_of_day not in times or item.is_prebuilt:
+                times[item.time_of_day] = item
+        for item in times.values():
+            cursor.execute('''
+                INSERT INTO notification_times(user_id,time_of_day,label,is_prebuilt) VALUES(?,?,?,?)
+                ON CONFLICT(user_id,time_of_day) DO UPDATE SET label=excluded.label,is_prebuilt=excluded.is_prebuilt
+            ''', (user_id, item.time_of_day, item.label or '', int(item.is_prebuilt)))
+        if times:
+            placeholders = ','.join('?' for _ in times)
+            cursor.execute(f'DELETE FROM notification_times WHERE user_id=? AND time_of_day NOT IN ({placeholders})',
+                           (user_id, *times))
+        else:
+            cursor.execute('DELETE FROM notification_times WHERE user_id=?', (user_id,))
 
     return {"status": "success", "message": "Notification preferences updated successfully"}
 
@@ -133,10 +144,11 @@ def subscribe_push(
     current_user: dict = Depends(get_current_user)
 ):
     user_id = current_user["id"]
+    endpoint = f'android-native:{user_id}' if is_native_subscription(req.endpoint) else req.endpoint
 
     with get_db() as db:
         cursor = db.cursor()
-        cursor.execute("SELECT id FROM notification_subscriptions WHERE endpoint = ?", (req.endpoint,))
+        cursor.execute("SELECT id FROM notification_subscriptions WHERE endpoint = ?", (endpoint,))
         existing = cursor.fetchone()
         
         if existing:
@@ -144,12 +156,12 @@ def subscribe_push(
                 UPDATE notification_subscriptions 
                 SET user_id = ?, keys_p256dh = ?, keys_auth = ? 
                 WHERE endpoint = ?
-            """, (user_id, req.keys.p256dh, req.keys.auth, req.endpoint))
+            """, (user_id, req.keys.p256dh, req.keys.auth, endpoint))
         else:
             cursor.execute("""
                 INSERT INTO notification_subscriptions (user_id, endpoint, keys_p256dh, keys_auth)
                 VALUES (?, ?, ?, ?)
-            """, (user_id, req.endpoint, req.keys.p256dh, req.keys.auth))
+            """, (user_id, endpoint, req.keys.p256dh, req.keys.auth))
 
     return {"status": "success", "message": "Push subscription registered"}
 
@@ -163,7 +175,8 @@ def unsubscribe_push(
     with get_db() as db:
         cursor = db.cursor()
         if req.endpoint:
-            cursor.execute("DELETE FROM notification_subscriptions WHERE user_id = ? AND endpoint = ?", (user_id, req.endpoint))
+            endpoint = f'android-native:{user_id}' if is_native_subscription(req.endpoint) else req.endpoint
+            cursor.execute("DELETE FROM notification_subscriptions WHERE user_id = ? AND endpoint IN (?,?)", (user_id, endpoint, req.endpoint))
         else:
             cursor.execute("DELETE FROM notification_subscriptions WHERE user_id = ?", (user_id,))
 
@@ -175,7 +188,7 @@ def send_test_notification(current_user: dict = Depends(get_current_user)):
 
     with get_db() as db:
         cursor = db.cursor()
-        cursor.execute("SELECT endpoint, keys_p256dh, keys_auth FROM notification_subscriptions WHERE user_id = ?", (user_id,))
+        cursor.execute("SELECT endpoint, keys_p256dh, keys_auth FROM notification_subscriptions WHERE user_id = ? AND endpoint <> 'android-native' AND endpoint NOT LIKE 'android-native:%'", (user_id,))
         subs = cursor.fetchall()
 
     if not subs:
@@ -213,13 +226,24 @@ def send_test_notification(current_user: dict = Depends(get_current_user)):
     }
 
 @router.api_route("/cron", methods=["GET", "POST"])
-def run_cron_notifications(target_time: Optional[str] = Query(None)):
+def run_cron_notifications(
+    target_time: Optional[str] = Query(None, pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d$'),
+    dry_run: bool = Query(False),
+    authorization: Optional[str] = Header(None),
+):
     """
     Automated endpoint invoked by Vercel Cron or external scheduler to dispatch reminders.
     """
-    result = dispatch_scheduled_reminders(target_time_str=target_time)
+    secret = os.environ.get('CRON_SECRET', '')
+    if not secret:
+        raise HTTPException(status_code=503, detail='Automatic reminder scheduler is not configured.')
+    if not authorization or not hmac.compare_digest(authorization.encode('utf-8'), f'Bearer {secret}'.encode('utf-8')):
+        raise HTTPException(status_code=401, detail='Invalid reminder scheduler authorization.')
+    result = dispatch_scheduled_reminders(target_time_str=target_time, dry_run=dry_run)
+    if result.get('error'):
+        raise HTTPException(status_code=503, detail=result['error'])
     return {
-        "status": "success",
+        "status": "partial_failure" if result.get('failed') or result.get('deferred') else "success",
         "execution": result
     }
 
