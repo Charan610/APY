@@ -4,6 +4,7 @@ from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from database import init_db, backup_db
 from seed_data import seed_database
+from routers.semester import router as semester_router
 from routers.auth_routes import router as auth_router
 from routers.section_routes import router as section_router
 from routers.attendance_routes import router as attendance_router
@@ -103,6 +104,7 @@ async def security_and_https_middleware(request: Request, call_next):
 
 # Include routers under both /api and root prefixes for seamless local + Vercel deployment
 for pfx in ["/api", ""]:
+    app.include_router(semester_router, prefix=pfx)
     app.include_router(auth_router, prefix=pfx)
     app.include_router(section_router, prefix=pfx)
     app.include_router(attendance_router, prefix=pfx)

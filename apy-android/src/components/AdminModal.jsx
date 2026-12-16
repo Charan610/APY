@@ -41,9 +41,9 @@ export default function AdminModal({ isOpen, onClose, currentUser }) {
   // APK Updates & Push Broadcast State
   const [broadcasts, setBroadcasts] = useState([]);
   const [broadcastsLoading, setBroadcastsLoading] = useState(false);
-  const [broadcastVersion, setBroadcastVersion] = useState('1.4.15');
-  const [broadcastUrl, setBroadcastUrl] = useState('https://github.com/Charan610/APY/releases/download/v1.4.15/APY.apk');
-  const [broadcastNotes, setBroadcastNotes] = useState('APY v1.4.15 fixes Android header overlap with system icons and matches the header and system bars to the selected theme.');
+  const [broadcastVersion, setBroadcastVersion] = useState('1.5.0');
+  const [broadcastUrl, setBroadcastUrl] = useState('https://github.com/Charan610/APY/releases/download/v1.5.0/APY.apk');
+  const [broadcastNotes, setBroadcastNotes] = useState('APY v1.5.0 adds R23 semester tracking, weekly timetables and Orbit.');
   const [broadcasting, setBroadcasting] = useState(false);
   
   const [error, setError] = useState('');

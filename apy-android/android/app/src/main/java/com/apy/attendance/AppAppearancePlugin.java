@@ -20,13 +20,14 @@ public class AppAppearancePlugin extends Plugin {
         String theme = call.getString("theme", "silver");
         final String hex;
         switch (theme) {
+            case "orbit": hex = "#F2F3FB"; break;
             case "original": hex = "#F6F7F2"; break;
             case "pink": hex = "#057eaa"; break;
             case "silver": hex = "#111216"; break;
             case "tide": hex = "#14213d"; break;
             default: call.reject("Unknown theme"); return;
         }
-        final boolean lightBackground = "original".equals(theme);
+        final boolean lightBackground = "original".equals(theme) || "orbit".equals(theme);
         getActivity().runOnUiThread(() -> {
             int color = Color.parseColor(hex);
             Window window = getActivity().getWindow();

@@ -1,6 +1,6 @@
 const THEME_KEY = 'apy_theme';
-export const THEMES = ['original', 'pink', 'silver', 'tide'];
-let currentTheme = 'silver';
+export const THEMES = ['original', 'pink', 'silver', 'tide', 'orbit'];
+let currentTheme = 'orbit';
 try {
   const saved = localStorage.getItem(THEME_KEY);
   if (THEMES.includes(saved)) currentTheme = saved;
@@ -14,8 +14,8 @@ export function subscribeTheme(listener) {
 export function applyTheme(theme) {
   if (!THEMES.includes(theme)) return;
   currentTheme = theme;
-  document.documentElement.dataset.theme = theme === 'original' ? 'original' : 'sky';
-  document.documentElement.dataset.finish = ['silver', 'tide'].includes(theme) ? theme : '';
+  document.documentElement.dataset.theme = ['original', 'orbit'].includes(theme) ? 'original' : 'sky';
+  document.documentElement.dataset.finish = ['silver', 'tide', 'orbit'].includes(theme) ? theme : '';
 }
 export function setTheme(theme) {
   if (!THEMES.includes(theme)) return;
@@ -26,6 +26,6 @@ export function setTheme(theme) {
 applyTheme(currentTheme);
 window.addEventListener('storage', event => {
   if (event.key !== THEME_KEY) return;
-  applyTheme(THEMES.includes(event.newValue) ? event.newValue : 'silver');
+  applyTheme(THEMES.includes(event.newValue) ? event.newValue : 'orbit');
   listeners.forEach(listener => listener());
 });

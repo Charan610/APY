@@ -136,6 +136,9 @@ async function request(endpoint, options = {}, retried = false) {
 }
 
 export const api = {
+  semester: change => request('/semester', change
+    ? {method:'POST', body: JSON.stringify(change), timeoutMs: 15000}
+    : {timeoutMs: 15000}),
   // Auth
   register: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify({ platform: 'web', ...payload }) }),
   login: (payload) => request('/auth/login', { method: 'POST', body: JSON.stringify({ platform: 'web', ...payload }) }),

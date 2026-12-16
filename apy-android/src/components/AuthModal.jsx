@@ -13,6 +13,7 @@ export default function AuthModal({ onAuthSuccess }) {
     { id: 5, branch: 'CSE', section_label: 'E', weekly_periods: 34 }
   ];
 
+  const [second, setSecond] = useState(true);
   const [mode, setMode] = useState('login');
   const [sections, setSections] = useState(DEFAULT_SECTIONS);
   const [error, setError] = useState('');
@@ -94,7 +95,7 @@ export default function AuthModal({ onAuthSuccess }) {
         setError('Please enter branch and section label.');
         return;
       }
-      if (customBlocks.length === 0) {
+      if (!second && customBlocks.length === 0) {
         setError('Please configure timetable blocks for your custom section.');
         return;
       }
@@ -129,12 +130,14 @@ export default function AuthModal({ onAuthSuccess }) {
       if (isCustomSection) {
         payload.custom_branch = customBranch.trim().toUpperCase();
         payload.custom_section_label = customSectionLabel.trim().toUpperCase();
-        payload.custom_blocks = customBlocks;
+        if (!second) payload.custom_blocks = customBlocks;
       } else {
         payload.section_id = parseInt(selectedSectionId);
       }
 
+      if (second) Object.assign(payload, {baseline_attended:0, baseline_total:0, baseline_date:null});
       const data = await api.register(payload);
+      if (second) sessionStorage.setItem('apy_start_term', data.user.register_number);
       setAuthToken(data.token);
       setStoredUser(data.user);
       onAuthSuccess(data.user);
@@ -290,11 +293,15 @@ export default function AuthModal({ onAuthSuccess }) {
               />
             </div>
 
-            {/* Branch & Section Picker */}
+            <label className="form-label">Semester
+              <select className="form-control" value={second ? '2-2' : '2-1'} onChange={e => setSecond(e.target.value === '2-2')}>
+                <option>2-2</option><option>2-1</option>
+              </select>
+            </label>
             <div className="form-field">
               <label className="form-label">Branch</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.35rem', marginBottom: '0.65rem' }}>
-                {['CSE', 'AIDS', 'ECE', 'IT'].map((b) => (
+                {['CSE','CSD','AIML','AIDS','IT','ECE','EEE','ME','CE','CSIT','CSBS','CIC'].map((b) => (
                   <button
                     key={b}
                     type="button"
@@ -316,7 +323,7 @@ export default function AuthModal({ onAuthSuccess }) {
 
               {customBranch === 'CSE' && !isCustomSection ? (
                 <div>
-                  <label className="form-label">CSE Section (Pre-Seeded)</label>
+                  <label className="form-label">CSE Section</label>
                   <select
                     className="form-control mono"
                     value={selectedSectionId}
@@ -324,7 +331,7 @@ export default function AuthModal({ onAuthSuccess }) {
                   >
                     {sections.filter(s => s.branch === 'CSE').map((s) => (
                       <option key={s.id} value={s.id}>
-                        CSE — Section {s.section_label} ({s.weekly_periods} periods/wk)
+                        CSE — Section {s.section_label} {!second && '(' + s.weekly_periods + ' periods/wk)'}
                       </option>
                     ))}
                   </select>
@@ -364,14 +371,14 @@ export default function AuthModal({ onAuthSuccess }) {
                     </div>
                   </div>
 
-                  <div style={{ fontSize: '0.75rem', color: 'var(--ink-soft)', marginBottom: '0.65rem' }}>
+                  {!second && <><div style={{ fontSize: '0.75rem', color: 'var(--ink-soft)', marginBottom: '0.65rem' }}>
                     Define timetable now (or edit anytime later in the <strong>Timetable</strong> tab):
                   </div>
 
                   <TimetableBuilder
                     onSave={(blocks) => setCustomBlocks(blocks)}
                     showHeader={false}
-                  />
+                  /></>}
                   {customBlocks.length > 0 && (
                     <div style={{ marginTop: '0.5rem', color: 'var(--good)', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                       <CheckCircle2 size={13} /> {customBlocks.length} periods configured for {customBranch}-{customSectionLabel || 'Section'}
@@ -381,7 +388,7 @@ export default function AuthModal({ onAuthSuccess }) {
               )}
             </div>
 
-            {/* Optional Baseline */}
+            {!second && <>{/* Optional Baseline */}
             <div style={{ borderTop: '1px dashed var(--rule)', paddingTop: '0.75rem', marginTop: '0.75rem' }}>
               <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-soft)', marginBottom: '0.4rem', textTransform: 'uppercase' }}>
                 Prior Baseline (Optional)
@@ -412,6 +419,7 @@ export default function AuthModal({ onAuthSuccess }) {
               </div>
             </div>
 
+            </>}
             {/* DPDP Act 2023 Privacy Notice & Consent */}
             <div style={{
               background: 'var(--surface-alt)',

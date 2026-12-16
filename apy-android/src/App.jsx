@@ -1,3 +1,4 @@
+import Semester from '../../shared/Semester';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { api, getClientPlatform, getStoredUser, getAuthToken, setAuthToken, setStoredUser, checkIsAdmin, hydrateNativeSession } from './api';
 import Header from './components/Header';
@@ -19,6 +20,7 @@ const NotificationPromptModal = lazy(() => import('./components/NotificationProm
 const AdminModal = lazy(() => import('./components/AdminModal'));
 
 export default function App() {
+  const [termSummary, setTermSummary] = useState(undefined);
   const [user, setUser] = useState(() => getStoredUser());
   const [hasUpdate, setHasUpdate] = useState(() => Boolean(getCachedAppUpdate()?.hasUpdate));
   const [updateInfo, setUpdateInfo] = useState(() => getCachedAppUpdate());
@@ -413,6 +415,7 @@ export default function App() {
             )}
 
             <main className="app-main-content">
+              <Semester key={user.register_number + ':' + user.section_id} account={user.register_number} api={api} tab={activeTab} onTerm={setTermSummary}>
               {activeTab === 'today' && (
                 <TodayTab
                   user={user}
@@ -442,6 +445,7 @@ export default function App() {
                   user={user}
                 />
               )}
+              </Semester>
             </main>
 
             {/* Floating Liquid-Glass Bottom Navigation Bar */}
@@ -457,7 +461,7 @@ export default function App() {
           {!hasPlayedIntro && (
             <AppLaunchExperience
               user={user}
-              summary={summary}
+              summary={termSummary === null ? summary : {overall: termSummary || {percentage:0}}}
               brandLogoRef={headerLogoRef}
               brandTitleRef={headerTitleRef}
               attendanceTargetRef={attendanceTargetRef}

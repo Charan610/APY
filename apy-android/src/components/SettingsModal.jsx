@@ -893,7 +893,7 @@ export default function SettingsModal({ isOpen, onClose, user, onUserUpdated, on
                 border: '1px solid var(--rule)'
               }}>
                 <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--ink)', marginBottom: '0.35rem' }}>
-                  Baseline Attendance Ratio
+                  2-1 Baseline Attendance Ratio
                 </div>
                 <p style={{ fontSize: '0.75rem', color: 'var(--ink-soft)', marginBottom: '0.75rem' }}>
                   Historical periods attended before daily logging commenced.

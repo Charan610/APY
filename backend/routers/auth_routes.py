@@ -3,6 +3,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any
 from database import get_db
+from routers.semester import SCHEMA as SEMESTER_SCHEMA
 from auth import (
     hash_pin, verify_pin, create_access_token, get_current_user,
     check_login_rate_limit, record_failed_attempt, clear_rate_limit,
@@ -340,6 +341,9 @@ def get_my_data(current_user: dict = Depends(get_current_user)):
     with get_db() as conn:
         cursor = conn.cursor()
         
+        conn.execute(SEMESTER_SCHEMA)
+        semesters = [dict(row) for row in conn.execute(
+            "SELECT * FROM semester_records WHERE user_id=?", (user_id,)).fetchall()]
         # 1. Full User record
         cursor.execute(
             """
@@ -384,6 +388,7 @@ def get_my_data(current_user: dict = Depends(get_current_user)):
             "dpdp_notice": "Personal data stored solely for calculating academic attendance under DPDP Act 2023.",
             "data_fiduciary_contact": "grievance@attendance.app",
             "profile": dict(user_row) if user_row else {},
+            "semester_records": semesters,
             "daily_logs": logs,
             "daily_logs_count": len(logs),
             "extra_classes": extra_classes,
