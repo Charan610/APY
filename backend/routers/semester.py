@@ -1,5 +1,7 @@
 """Isolated II-II ledger. Each mutation is one atomic statement even over Turso HTTP."""
 import json
+import sqlite3
+import re
 from datetime import date
 from pathlib import Path
 from typing import Literal
@@ -25,6 +27,9 @@ class Slot(BaseModel):
     day: int = Field(ge=0, le=6)
     code: str = Field(max_length=80)
     periods: int = Field(ge=1, le=12)
+    start: str | None = Field(default=None, pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d$')
+    end: str | None = Field(default=None, pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d$')
+    room: str | None = Field(default=None, max_length=32)
 
 
 class Change(BaseModel):
@@ -47,7 +52,7 @@ def normalize(slots, subjects):
             if len(matches) != 1:
                 raise HTTPException(422, 'Unknown or ambiguous course. Select its official code.')
             code = matches[0]
-        result.append({**slot.model_dump(), 'code': code})
+        result.append({**slot.model_dump(exclude_none=True), 'code': code})
     return result
 
 
@@ -147,20 +152,32 @@ def ledger(user, change=None):
     branch = ALIASES.get(user['branch'].strip().upper())
     curriculum = BRANCHES.get(branch, {})
     verified = curriculum.get('curriculumStatus') == 'verified_official_course_table'
-    subjects = curriculum['subjects'] if verified else []
-    label = user['section_label'].strip().upper()
+    label = re.sub(r'^SEC(?:TION)?[ .:-]*', '', user['section_label'].strip().upper())
+    info = curriculum.get('sectionInfo', {}).get(label)
+    subjects = list(curriculum['subjects']) if verified else []
+    if verified and info:
+        subjects.extend(curriculum.get('timetableSubjects', []))
     official = {day: normalize([Slot(**s) for s in slots], subjects)
                 for day, slots in curriculum.get('sectionTimetables', {}).get(label, {}).items()}
     identity = (user['id'], TERM)
     with get_db() as conn:
-        conn.execute(SCHEMA)
-        row = conn.execute('SELECT * FROM semester_records WHERE user_id=? AND term=?', identity).fetchone()
+        query = 'SELECT * FROM semester_records WHERE user_id=? AND term=?'
+        try:
+            row = conn.execute(query, identity).fetchone()
+        except (sqlite3.OperationalError, RuntimeError) as error:
+            if 'no such table: semester_records' not in str(error):
+                raise
+            conn.execute(SCHEMA)
+            row = conn.execute(query, identity).fetchone()
         version = row['version'] if row else 0
         active = bool(row and row['active'])
         state = json.loads(row['records']) if row else dict(manual={}, marks={}, holidays=[])
         if row and row['section_id'] != user['section_id']:
             # Retain history on section transfers, never reuse the previous personal timetable.
-            state['manual'] = state.get('sections', {}).get(str(user['section_id']), {})
+            previous_id = str(row['section_id'])
+            state.setdefault('sections', {})[previous_id] = state['manual']
+            state.setdefault('section_extras', {})[previous_id] = state.get('extras', {})
+            state['manual'] = state['sections'].get(str(user['section_id']), {})
             # A marked day's extra slots are part of its permanent register.
             previous = state.get('extras', {})
             state['extras'] = dict(state.get('section_extras', {}).get(str(user['section_id']), {}))
@@ -176,9 +193,12 @@ def ledger(user, change=None):
                 update(change, state, revisions, subjects, today)
             else:
                 raise HTTPException(409, 'Select a verified II-II branch first.')
-            state.setdefault('sections', {})[str(user['section_id'])] = state['manual']
-            state.setdefault('section_extras', {})[str(user['section_id'])] = state.get('extras', {})
-            payload = (int(active), user['section_id'], json.dumps(state))
+            # Only archive inactive sections. Current schedules already live at the top level.
+            archives = state.setdefault('sections', {})
+            extras = state.setdefault('section_extras', {})
+            archives.pop(str(user['section_id']), None)
+            extras.pop(str(user['section_id']), None)
+            payload = (int(active), user['section_id'], json.dumps(state, separators=(',', ':')))
             if row:
                 saved = conn.execute('''UPDATE semester_records SET active=?,section_id=?,records=?,
                     version=version+1 WHERE user_id=? AND term=? AND version=? RETURNING version''',
@@ -191,7 +211,7 @@ def ledger(user, change=None):
                 raise HTTPException(409, 'Concurrent change. Refresh before editing.')
             version = saved['version']
             revisions = {**official, **state['manual']}
-    return dict(markedDays=state.get('marked_days', {}), extras=state.get('extras', {}), term=TERM, branch=branch or user['branch'], section=label, active=active,
+    return dict(sectionInfo=info, sectionRevisions=official, markedDays=state.get('marked_days', {}), extras=state.get('extras', {}), term=TERM, branch=branch or user['branch'], section=label, active=active,
                 version=version, subjects=subjects, revisions=revisions, today=today,
                 holidays=state['holidays'], marks=state['marks'],
                 summary=stats(state['marks'], state['holidays']))

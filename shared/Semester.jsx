@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import './semester.css';
 
 const days = [
@@ -33,28 +33,61 @@ function slotsAt(term, day) {
 }
 
 function Planner({ term, save }) {
-  const [start, setStart] = useState(term.today);
-  const [slots, setSlots] = useState(() => weekAt(term, term.today));
-  const [day, setDay] = useState(0);
+  const first = Object.keys(term.revisions).sort()[0];
+  const initial = first > term.today ? first : term.today;
+  const [start, setStart] = useState(initial);
+  const [base, setBase] = useState(() => JSON.stringify(term.revisions));
+  const current = useMemo(
+    () => JSON.stringify(term.revisions),
+    [term.revisions],
+  );
+  const [dirty, setDirty] = useState(false);
+  const conflict = dirty && current !== base;
+  const [slots, setSlots] = useState(() => weekAt(term, initial));
+  const [day, setDay] = useState((new Date(initial).getUTCDay() + 6) % 7);
+  useEffect(() => {
+    if (!dirty && current !== base) {
+      setSlots(weekAt(term, start));
+      setBase(current);
+    }
+  }, [current, base, dirty, start, term]);
+  const week = days.map((_, weekday) =>
+    slots.reduce(
+      (count, slot) =>
+        count +
+        (slot.day === weekday && slot.code !== 'BREAK' ? slot.periods : 0),
+      0,
+    ),
+  );
+  const total = week.reduce((sum, count) => sum + count, 0);
+  function edit(next) {
+    setSlots(next);
+    setDirty(true);
+  }
   const [code, setCode] = useState(term.subjects[0].courseCode);
   const [periods, setPeriods] = useState(1);
   const choose = (value, restore = false) => {
     setStart(value);
-    if (restore) setSlots(weekAt(term, value));
+    if (restore) {
+      setSlots(weekAt(term, value));
+      setBase(current);
+      setDirty(false);
+    } else setDirty(true);
   };
   return (
     <section className="term-card">
       <h2>Weekly timetable</h2>
-      {Object.keys(term.revisions).length > 0 && (
-        <small>
-          Load a saved date to edit it, or choose a new effective date to copy
-          this week.
-        </small>
-      )}
       <p>
-        Set up your own week for {term.branch} · {term.section}. Add classes in
-        order, including breaks.
+        {term.branch} · Section {term.section} · {total}{' '}
+        {total === 1 ? 'period' : 'periods'} per week
       </p>
+      {conflict && (
+        <p role="alert">
+          The timetable changed on another device. Review your draft, then load
+          the updated week before saving.
+          <button onClick={() => choose(start, true)}>Load updated week</button>
+        </p>
+      )}
       <label>
         Effective from
         <input
@@ -67,18 +100,37 @@ function Planner({ term, save }) {
         {Object.keys(term.revisions)
           .sort()
           .map((key) => (
-            <button key={key} onClick={() => choose(key, true)}>
+            <button
+              key={key}
+              aria-pressed={start === key}
+              onClick={() => choose(key, true)}
+            >
               {key}
             </button>
           ))}
       </div>
-      <div className="term-line">
+      {term.sectionInfo && (
+        <button
+          onClick={() =>
+            edit(weekAt({ revisions: term.sectionRevisions }, start))
+          }
+          disabled={!weekAt({ revisions: term.sectionRevisions }, start).length}
+        >
+          Load section timetable into editor
+        </button>
+      )}
+      <div className="term-week" aria-label="Scheduled periods by day">
         {days.map((name, i) => (
           <button key={name} aria-pressed={day === i} onClick={() => setDay(i)}>
             {name.slice(0, 3)}
+            <span aria-hidden="true">{week[i] || '–'}</span>
           </button>
         ))}
       </div>
+      <h3>{days[day]}</h3>
+      {!slots.some((slot) => slot.day === day) && (
+        <p>Add classes and breaks in order.</p>
+      )}
       {slots.map(
         (slot, i) =>
           slot.day === day && (
@@ -88,7 +140,7 @@ function Planner({ term, save }) {
                   ?.shortName || 'Break'}{' '}
                 · {slot.periods}p
               </strong>
-              <button onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
+              <button onClick={() => edit(slots.filter((_, j) => j !== i))}>
                 Remove
               </button>
             </div>
@@ -117,14 +169,17 @@ function Planner({ term, save }) {
             ))}
           </select>
         </label>
-        <button onClick={() => setSlots([...slots, { day, code, periods }])}>
+        <button onClick={() => edit([...slots, { day, code, periods }])}>
           + Add to {days[day]}
         </button>
       </div>
       <button
         className="term-primary"
-        disabled={!start}
-        onClick={() => save({ action: 'schedule', when: start, slots })}
+        disabled={!start || !total || conflict || !dirty}
+        onClick={async () => {
+          if (await save({ action: 'schedule', when: start, slots }))
+            setDirty(false);
+        }}
       >
         Save weekly timetable
       </button>
@@ -196,7 +251,9 @@ function Outlook({ term }) {
         <p>No scheduled periods in this range.</p>
       ) : (
         <>
-          <h3>{periods} scheduled periods</h3>
+          <h3>
+            {periods} scheduled {periods === 1 ? 'period' : 'periods'}
+          </h3>
           <p>
             {required > periods
               ? target + '% is out of reach by this date.'
@@ -219,11 +276,95 @@ function Outlook({ term }) {
   );
 }
 
+function SectionWeek({ term }) {
+  const info = term.sectionInfo;
+  const effective = Object.keys(term.sectionRevisions).sort().at(-1);
+  const week = term.sectionRevisions[effective];
+  const [weekday, setWeekday] = useState(
+    new Date(term.today).getUTCDay() % 7 === 0
+      ? 0
+      : new Date(term.today).getUTCDay() - 1,
+  );
+  const blocks = [...week, ...info.activities].filter(
+    (slot) => slot.day === weekday,
+  );
+  if (blocks.some((slot) => slot.start >= '13:30'))
+    blocks.push({ start: '12:00', end: '13:30', label: 'Break' });
+  blocks.sort((a, b) => a.start.localeCompare(b.start));
+  return (
+    <section className="term-card">
+      <h2>
+        {term.branch} {term.section} · {info.room}
+      </h2>
+      <p>
+        Section timetable from {effective} ·{' '}
+        {week.reduce((n, slot) => n + slot.periods, 0)} periods per week
+      </p>
+      <div className="term-week section-days">
+        {days.slice(0, 6).map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={weekday === i}
+            onClick={() => setWeekday(i)}
+          >
+            {name.slice(0, 3)}
+          </button>
+        ))}
+      </div>
+      <h3>{days[weekday]}</h3>
+      {blocks.map((block) => {
+        const course = term.subjects.find(
+          (subject) => subject.courseCode === block.code,
+        );
+        return (
+          <article className="section-block" key={block.start}>
+            <time>
+              {block.start}–{block.end}
+            </time>
+            <div>
+              <strong>{course?.shortName || block.label}</strong>
+              {course && (
+                <small>
+                  {course.kind === 'timetable_only' ? course.name : block.code}{' '}
+                  · {block.periods}p
+                </small>
+              )}
+              {block.room && <small>Room {block.room}</small>}
+            </div>
+          </article>
+        );
+      })}
+      <small>
+        PD counts as one period. H&amp;M, Sports and Counselling are shown
+        separately from attendance.
+      </small>
+    </section>
+  );
+}
+
 function Ledger({ term, tab, save }) {
-  const [day, setDay] = useState(term.today);
+  const [selectedDate, setDay] = useState(null);
+  const day = selectedDate || term.today;
   const [extra, setExtra] = useState(term.subjects[0]?.courseCode);
   const [length, setLength] = useState(1);
   const holiday = term.holidays.includes(day);
+  const classes = slotsAt(term, day);
+  const lessons = classes.filter((slot) => slot.code !== 'BREAK');
+  const marked = Object.keys(term.marks[day] || {}).length;
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [historyLimit, setHistoryLimit] = useState(7);
+  const history = useMemo(
+    () =>
+      Object.keys(term.marks)
+        .filter((date) => Object.keys(term.marks[date]).length)
+        .sort()
+        .reverse(),
+    [term.marks],
+  );
+  useEffect(() => {
+    if (tab === 'timetable' || !Object.keys(term.revisions).length)
+      setPlannerOpen(true);
+  }, [tab, term.revisions]);
   const summary = term.summary;
   const ready = Object.keys(term.revisions).length > 0;
   if (!term.subjects.length)
@@ -259,11 +400,65 @@ function Ledger({ term, tab, save }) {
           forecasts.
         </p>
       )}
-      {(!ready || tab === 'timetable') && <Planner term={term} save={save} />}
+      {term.sectionInfo && tab === 'timetable' && <SectionWeek term={term} />}
+      {(plannerOpen || !ready || tab === 'timetable') && (
+        <div hidden={ready && tab !== 'timetable'}>
+          {term.sectionInfo ? (
+            <details className="section-editor">
+              <summary>Customize my timetable</summary>
+              <Planner term={term} save={save} />
+            </details>
+          ) : (
+            <Planner term={term} save={save} />
+          )}
+        </div>
+      )}
       {ready && tab === 'forecast' && <Outlook term={term} />}
       {ready && (tab === 'today' || tab === 'timetable') && (
         <section className="term-card">
           <h2>Class register</h2>
+          {term.sectionInfo && (
+            <p>
+              {term.branch} {term.section} · Room {term.sectionInfo.room}
+            </p>
+          )}
+          {day < Object.keys(term.revisions).sort()[0] && (
+            <button
+              onClick={() => setDay(Object.keys(term.revisions).sort()[0])}
+            >
+              View first day · {Object.keys(term.revisions).sort()[0]}
+            </button>
+          )}
+          <div className="term-line term-date">
+            <button
+              aria-label="Previous day"
+              onClick={() => setDay(offset(day, -1))}
+            >
+              ‹
+            </button>
+            <strong>{days[(new Date(day).getUTCDay() + 6) % 7]}</strong>
+            <button disabled={day === term.today} onClick={() => setDay(null)}>
+              Today
+            </button>
+            <button
+              aria-label="Next day"
+              onClick={() => setDay(offset(day, 1))}
+            >
+              ›
+            </button>
+          </div>
+          {day <= term.today && lessons.length > 0 && (
+            <div className="term-progress">
+              <span>
+                {marked} of {lessons.length} classes marked
+              </span>
+              <progress
+                aria-label="Classes marked"
+                value={marked}
+                max={lessons.length}
+              />
+            </div>
+          )}
           <div className="term-line">
             <input
               aria-label="Register date"
@@ -282,20 +477,32 @@ function Ledger({ term, tab, save }) {
           {holiday ? (
             <p>Holiday · Attendance paused</p>
           ) : (
-            !slotsAt(term, day).length && <p>No classes scheduled.</p>
+            !classes.length && <p>No classes scheduled.</p>
           )}
-          {slotsAt(term, day).map((slot, i) => (
+          {classes.map((slot, i) => (
             <article key={i}>
               <strong>
                 {term.subjects.find((s) => s.courseCode === slot.code)
                   ?.shortName || 'Break'}{' '}
                 · {slot.periods}p
               </strong>
+              {slot.start && (
+                <small className="slot-time">
+                  {slot.start}–{slot.end}
+                  {slot.room && ' · Room ' + slot.room}
+                </small>
+              )}
               {slot.code !== 'BREAK' && day <= term.today && (
                 <div className="term-line">
                   {['present', 'absent', 'cancelled', 'clear'].map((status) => (
                     <button
                       key={status}
+                      disabled={
+                        status === 'clear'
+                          ? !term.marks[day]?.[i]
+                          : term.marks[day]?.[i]?.status === status
+                      }
+                      data-mark={status}
                       aria-pressed={term.marks[day]?.[i]?.status === status}
                       onClick={() =>
                         save({ action: 'mark', when: day, index: i, status })
@@ -360,24 +567,27 @@ function Ledger({ term, tab, save }) {
       {tab === 'dashboard' && (
         <section className="term-card">
           <h2>Attendance history</h2>
-          {Object.keys(term.marks)
-            .sort()
-            .reverse()
-            .filter((date) => Object.keys(term.marks[date]).length > 0)
-            .map((date) => (
-              <article key={date}>
-                <strong>
-                  {date}
-                  {term.holidays.includes(date) ? ' · Holiday' : ''}
-                </strong>
-                {Object.values(term.marks[date]).map((entry, i) => (
-                  <p key={i}>
-                    {entry.code} · {entry.periods}p · {entry.status}
-                  </p>
-                ))}
-              </article>
-            ))}
-          {!summary.total && <p>No counted periods yet.</p>}
+          {history.slice(0, historyLimit).map((date) => (
+            <article key={date}>
+              <strong>
+                {date}
+                {term.holidays.includes(date) ? ' · Holiday' : ''}
+              </strong>
+              {Object.values(term.marks[date]).map((entry, i) => (
+                <p key={i}>
+                  {term.subjects.find((s) => s.courseCode === entry.code)
+                    ?.shortName || entry.code}{' '}
+                  · {entry.periods}p · {entry.status}
+                </p>
+              ))}
+            </article>
+          ))}
+          {!history.length && <p>No classes marked yet.</p>}
+          {history.length > historyLimit && (
+            <button onClick={() => setHistoryLimit(historyLimit + 14)}>
+              Show older days
+            </button>
+          )}
         </section>
       )}
       {(tab === 'dashboard' || tab === 'timetable' || !ready) && (
@@ -391,8 +601,15 @@ function Ledger({ term, tab, save }) {
               <article key={s.courseCode}>
                 <strong>{s.name}</strong>
                 <p>
-                  {s.courseCode} ·{' '}
-                  {s.credits ? s.credits + ' cr' : 'Mandatory · non-credit'}
+                  {s.kind === 'timetable_only'
+                    ? 'Timetable activity'
+                    : s.courseCode}{' '}
+                  ·{' '}
+                  {s.credits
+                    ? s.credits + ' cr'
+                    : s.kind === 'timetable_only'
+                      ? 'Non-credit'
+                      : 'Mandatory · non-credit'}
                 </p>
                 {row && (
                   <b>
@@ -415,6 +632,7 @@ export default function Semester({ account, api, tab, children, onTerm }) {
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const loading = useRef(false);
+  const lastRead = useRef(0);
   async function load(change) {
     if (loading.current) return;
     loading.current = true;
@@ -426,14 +644,22 @@ export default function Semester({ account, api, tab, children, onTerm }) {
         change && { ...change, version: term.version },
       );
       if (!data.term) throw new Error('Semester service unavailable');
-      if (account && sessionStorage.getItem('apy_start_term') === account) {
+      let startTerm;
+      try {
+        startTerm = sessionStorage.getItem('apy_start_term');
+      } catch {}
+      if (account && startTerm === account) {
         if (!data.version)
           data = await api.semester({ action: 'activate', version: 0 });
-        sessionStorage.removeItem('apy_start_term');
+        try {
+          sessionStorage.removeItem('apy_start_term');
+        } catch {}
       }
+      lastRead.current = Date.now();
       setTerm(data);
       if (change?.action === 'schedule') setSaved(true);
       onTerm(data.active ? data.summary : null);
+      return true;
     } catch (err) {
       setError(err.message);
     } finally {
@@ -444,7 +670,7 @@ export default function Semester({ account, api, tab, children, onTerm }) {
   useEffect(() => {
     load();
     const refresh = () => {
-      if (!document.hidden) load();
+      if (!document.hidden && Date.now() - lastRead.current > 15000) load();
     };
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
@@ -473,7 +699,7 @@ export default function Semester({ account, api, tab, children, onTerm }) {
             >
               2-2
             </button>
-            <button onClick={() => load()}>Sync</button>
+            <button onClick={() => load()}>{busy ? 'Syncing…' : 'Sync'}</button>
           </div>
           {term.active && <Ledger term={term} tab={tab} save={load} />}
         </fieldset>

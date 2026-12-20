@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "asOf": "2026-12-16",
+  "asOf": "2026-12-20",
   "institution": "SRKR Engineering College",
   "regulation": "R23",
   "academicYear": "2026-27",
@@ -13,7 +13,7 @@
   "coverage": {
     "verifiedBranches": 12,
     "pendingBranches": 0,
-    "verifiedSectionTimetables": 0
+    "verifiedSectionTimetables": 10
   },
   "notes": [
     "Source: official SRKR course structure tables, recovered via indexed PDF text. Direct PDF access and screenshot checks failed for several sources. Names lightly normalized; short names are suggested APY display labels, not official timetable abbreviations.",
@@ -163,8 +163,205 @@
       ],
       "totalCredits": 21.0,
       "weeklyInstructionalHours": 28,
-      "timetableStatus": "pending",
-      "sectionTimetables": {}
+      "timetableStatus": "section_schedules",
+      "sectionTimetables": {
+        "A": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "12:00", "code": "B23CS2206", "periods": 4},
+            {"day": 0, "start": "13:30", "end": "15:00", "code": "B23CS2201", "periods": 2},
+            {"day": 0, "start": "15:00", "end": "16:30", "code": "B23MC2201", "periods": 2},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23BS2201", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "code": "B23CS2204", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "10:30", "code": "B23CS2201", "periods": 2},
+            {"day": 2, "start": "10:30", "end": "12:00", "code": "B23CS2203", "periods": 2},
+            {"day": 2, "start": "13:30", "end": "14:15", "code": "B23HS2201", "periods": 1},
+            {"day": 2, "start": "14:15", "end": "15:00", "code": "PD", "periods": 1},
+            {"day": 3, "start": "09:00", "end": "12:00", "code": "B23CS2207", "periods": 4},
+            {"day": 3, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 4, "start": "09:00", "end": "10:30", "code": "B23HS2201", "periods": 2},
+            {"day": 4, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23CS2203", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4}
+          ]
+        },
+        "B": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23CS2201", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23BS2201", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "16:30", "code": "B23CS2207", "periods": 4},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23CS2201", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "code": "B23CS2206", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "12:00", "code": "B23CS2204", "periods": 4},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23MC2201", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "10:30", "code": "B23CS2202", "periods": 2},
+            {"day": 3, "start": "10:30", "end": "12:00", "code": "B23CS2203", "periods": 2},
+            {"day": 3, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 4, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23HS2201", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "09:45", "code": "B23HS2201", "periods": 1},
+            {"day": 5, "start": "09:45", "end": "10:30", "code": "PD", "periods": 1},
+            {"day": 5, "start": "10:30", "end": "12:00", "code": "B23CS2203", "periods": 2}
+          ]
+        },
+        "C": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4},
+            {"day": 0, "start": "13:30", "end": "16:30", "code": "B23CS2207", "periods": 4},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23CS2201", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "15:00", "code": "B23MC2201", "periods": 2},
+            {"day": 2, "start": "09:00", "end": "10:30", "code": "B23HS2201", "periods": 2},
+            {"day": 2, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23CS2203", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "12:00", "code": "B23CS2206", "periods": 4},
+            {"day": 3, "start": "13:30", "end": "16:30", "code": "B23CS2204", "periods": 4},
+            {"day": 4, "start": "09:00", "end": "10:30", "code": "B23CS2201", "periods": 2},
+            {"day": 4, "start": "10:30", "end": "12:00", "code": "B23CS2203", "periods": 2},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "10:30", "code": "B23BS2201", "periods": 2},
+            {"day": 5, "start": "10:30", "end": "11:15", "code": "B23HS2201", "periods": 1},
+            {"day": 5, "start": "11:15", "end": "12:00", "code": "PD", "periods": 1}
+          ]
+        },
+        "D": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "12:00", "code": "B23CS2204", "periods": 4},
+            {"day": 0, "start": "13:30", "end": "15:00", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23HS2201", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23CS2201", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "code": "B23CS2206", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "10:30", "code": "B23CS2201", "periods": 2},
+            {"day": 2, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4},
+            {"day": 3, "start": "13:30", "end": "14:15", "code": "PD", "periods": 1},
+            {"day": 3, "start": "14:15", "end": "15:45", "code": "B23CS2203", "periods": 2},
+            {"day": 3, "start": "15:45", "end": "16:30", "code": "B23HS2201", "periods": 1},
+            {"day": 4, "start": "09:00", "end": "12:00", "code": "B23CS2207", "periods": 4},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23MC2201", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "10:30", "code": "B23CS2203", "periods": 2},
+            {"day": 5, "start": "10:30", "end": "12:00", "code": "B23BS2201", "periods": 2}
+          ]
+        },
+        "E": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23CS2202", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23CS2203", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "14:15", "code": "PD", "periods": 1},
+            {"day": 0, "start": "14:15", "end": "15:00", "code": "B23HS2201", "periods": 1},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23HS2201", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "code": "B23CS2207", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "10:30", "code": "B23BS2201", "periods": 2},
+            {"day": 2, "start": "10:30", "end": "12:00", "code": "B23CS2201", "periods": 2},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23MC2201", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "12:00", "code": "B23CS2204", "periods": 4},
+            {"day": 3, "start": "13:30", "end": "16:30", "code": "B23CS2205", "periods": 4},
+            {"day": 4, "start": "09:00", "end": "12:00", "code": "B23CS2206", "periods": 4},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23CS2201", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "10:30", "code": "B23BS2201", "periods": 2},
+            {"day": 5, "start": "10:30", "end": "12:00", "code": "B23CS2203", "periods": 2}
+          ]
+        }
+      },
+      "sectionInfo": {
+        "A": {
+          "room": "C-404",
+          "sheet": "2-2-CSE",
+          "rows": [
+            4,
+            11
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "B": {
+          "room": "W-105",
+          "sheet": "2-2-CSE",
+          "rows": [
+            33,
+            40
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "C": {
+          "room": "W-106",
+          "sheet": "2-2-CSE",
+          "rows": [
+            62,
+            69
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "D": {
+          "room": "B-402",
+          "sheet": "2-2-CSE",
+          "rows": [
+            91,
+            98
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "E": {
+          "room": "CAB-402",
+          "sheet": "2-2-CSE",
+          "rows": [
+            120,
+            127
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        }
+      },
+      "timetableSubjects": [
+        {
+          "courseCode": "PD",
+          "shortName": "PD",
+          "name": "Personality Development and Training",
+          "credits": 0,
+          "kind": "timetable_only"
+        }
+      ]
     },
     "CSD": {
       "name": "Computer Science and Design",
@@ -453,8 +650,169 @@
       ],
       "totalCredits": 21.0,
       "weeklyInstructionalHours": 28,
-      "timetableStatus": "pending",
-      "sectionTimetables": {}
+      "timetableStatus": "section_schedules",
+      "sectionTimetables": {
+        "A": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23AM2201", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23BS2201", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "15:00", "code": "B23AM2202", "periods": 2},
+            {"day": 0, "start": "15:00", "end": "15:45", "code": "PD", "periods": 1},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23AM2202", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "code": "B23AM2203", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23HS2203", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "10:30", "code": "B23HS2203", "periods": 2},
+            {"day": 3, "start": "10:30", "end": "12:00", "code": "B23AM2201", "periods": 2},
+            {"day": 3, "start": "13:30", "end": "16:30", "code": "B23AM2204", "periods": 4},
+            {"day": 4, "start": "09:00", "end": "12:00", "code": "B23AM2205", "periods": 4},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23CS2202", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "10:30", "code": "B23MC2202", "periods": 2},
+            {"day": 5, "start": "10:30", "end": "12:00", "code": "B23BS2201", "periods": 2}
+          ]
+        },
+        "B": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23AM2202", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23AM2201", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "15:00", "code": "B23HS2203", "periods": 2},
+            {"day": 0, "start": "15:00", "end": "16:30", "code": "B23BS2201", "periods": 2},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23BS2201", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23HS2203", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "code": "B23AM2203", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "12:00", "code": "B23AM2205", "periods": 4},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23AM2202", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "10:30", "code": "B23MC2202", "periods": 2},
+            {"day": 3, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 3, "start": "13:30", "end": "15:00", "code": "B23AM2201", "periods": 2},
+            {"day": 3, "start": "15:00", "end": "15:45", "code": "PD", "periods": 1},
+            {"day": 4, "start": "09:00", "end": "12:00", "code": "B23AM2204", "periods": 4},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23CS2202", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4}
+          ]
+        },
+        "C": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23HS2203", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23MC2202", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "16:30", "code": "B23CS2205", "periods": 4},
+            {"day": 1, "start": "09:00", "end": "10:30", "code": "B23CS2202", "periods": 2},
+            {"day": 1, "start": "10:30", "end": "12:00", "code": "B23HS2203", "periods": 2},
+            {"day": 1, "start": "13:30", "end": "16:30", "room": "C-402", "code": "B23AM2205", "periods": 4},
+            {"day": 2, "start": "09:00", "end": "12:00", "code": "B23AM2204", "periods": 4},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "12:00", "code": "B23AM2203", "periods": 4},
+            {"day": 3, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 3, "start": "15:00", "end": "15:45", "code": "B23AM2202", "periods": 1},
+            {"day": 4, "start": "09:00", "end": "10:30", "code": "B23AM2201", "periods": 2},
+            {"day": 4, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 4, "start": "13:30", "end": "14:15", "code": "B23AM2202", "periods": 1},
+            {"day": 4, "start": "14:15", "end": "15:00", "code": "PD", "periods": 1},
+            {"day": 5, "start": "09:00", "end": "10:30", "code": "B23AM2202", "periods": 2},
+            {"day": 5, "start": "10:30", "end": "12:00", "code": "B23AM2201", "periods": 2}
+          ]
+        },
+        "D": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23HS2203", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23CS2202", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "16:30", "code": "B23AM2205", "periods": 4},
+            {"day": 1, "start": "09:00", "end": "12:00", "code": "B23CS2205", "periods": 4},
+            {"day": 1, "start": "13:30", "end": "15:00", "code": "B23BS2201", "periods": 2},
+            {"day": 1, "start": "15:00", "end": "15:45", "code": "PD", "periods": 1},
+            {"day": 2, "start": "09:00", "end": "10:30", "code": "B23BS2201", "periods": 2},
+            {"day": 2, "start": "10:30", "end": "12:00", "code": "B23AM2201", "periods": 2},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23CS2202", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "10:30", "code": "B23HS2203", "periods": 2},
+            {"day": 3, "start": "10:30", "end": "12:00", "code": "B23AM2202", "periods": 2},
+            {"day": 3, "start": "13:30", "end": "16:30", "code": "B23AM2203", "periods": 4},
+            {"day": 4, "start": "09:00", "end": "10:30", "code": "B23MC2202", "periods": 2},
+            {"day": 4, "start": "10:30", "end": "12:00", "code": "B23AM2202", "periods": 2},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23AM2201", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "12:00", "code": "B23AM2204", "periods": 4}
+          ]
+        }
+      },
+      "sectionInfo": {
+        "A": {
+          "room": "C-401",
+          "sheet": "2-2 AIML",
+          "rows": [
+            4,
+            11
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "B": {
+          "room": "W-103",
+          "sheet": "2-2 AIML",
+          "rows": [
+            33,
+            40
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "C": {
+          "room": "W-104",
+          "sheet": "2-2 AIML",
+          "rows": [
+            62,
+            69
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "room": "C-301", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "room": "C-201", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        },
+        "D": {
+          "room": "C-402",
+          "sheet": "2-2 AIML",
+          "rows": [
+            91,
+            98
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        }
+      },
+      "timetableSubjects": [
+        {
+          "courseCode": "PD",
+          "shortName": "PD",
+          "name": "Personality Development and Training",
+          "credits": 0,
+          "kind": "timetable_only"
+        }
+      ]
     },
     "AIDS": {
       "name": "Artificial Intelligence and Data Science",
@@ -1759,8 +2117,62 @@
       ],
       "totalCredits": 21,
       "weeklyInstructionalHours": 28,
-      "timetableStatus": "pending",
-      "sectionTimetables": {}
+      "timetableStatus": "section_schedules",
+      "sectionTimetables": {
+        "A": {
+          "2026-12-21": [
+            {"day": 0, "start": "09:00", "end": "10:30", "code": "B23BS2203", "periods": 2},
+            {"day": 0, "start": "10:30", "end": "12:00", "code": "B23CS2201", "periods": 2},
+            {"day": 0, "start": "13:30", "end": "16:30", "code": "B23CI2205", "periods": 4},
+            {"day": 1, "start": "09:00", "end": "12:00", "code": "B23CI2203", "periods": 4},
+            {"day": 1, "start": "13:30", "end": "14:15", "code": "PD", "periods": 1},
+            {"day": 1, "start": "14:15", "end": "15:00", "code": "B23HS2201", "periods": 1},
+            {"day": 2, "start": "09:00", "end": "10:30", "code": "B23BS2203", "periods": 2},
+            {"day": 2, "start": "10:30", "end": "12:00", "code": "B23CI2202", "periods": 2},
+            {"day": 2, "start": "13:30", "end": "15:00", "code": "B23CS2201", "periods": 2},
+            {"day": 3, "start": "09:00", "end": "10:30", "code": "B23CI2201", "periods": 2},
+            {"day": 3, "start": "10:30", "end": "12:00", "code": "B23CI2202", "periods": 2},
+            {"day": 3, "start": "13:30", "end": "16:30", "code": "B23CI2204", "periods": 4},
+            {"day": 4, "start": "09:00", "end": "12:00", "code": "B23CI2206", "periods": 4},
+            {"day": 4, "start": "13:30", "end": "15:00", "code": "B23CI2201", "periods": 2},
+            {"day": 5, "start": "09:00", "end": "10:30", "code": "B23HS2201", "periods": 2},
+            {"day": 5, "start": "10:30", "end": "12:00", "code": "B23MC2201", "periods": 2}
+          ]
+        }
+      },
+      "sectionInfo": {
+        "A": {
+          "room": "W-102",
+          "sheet": "2-2-CIC",
+          "rows": [
+            4,
+            11
+          ],
+          "activities": [
+            {"day": 0, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 1, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 2, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 2, "start": "16:30", "end": "17:15", "label": "Sports"},
+            {"day": 3, "start": "16:30", "end": "17:15", "label": "Counselling"},
+            {"day": 4, "start": "15:00", "end": "16:30", "label": "H&M"},
+            {"day": 4, "start": "16:30", "end": "17:15", "label": "Counselling"}
+          ]
+        }
+      },
+      "timetableSubjects": [
+        {
+          "courseCode": "PD",
+          "shortName": "PD",
+          "name": "Personality Development and Training",
+          "credits": 0,
+          "kind": "timetable_only"
+        }
+      ]
     }
+  },
+  "timetableSource": {
+    "url": "https://docs.google.com/spreadsheets/d/1Xy0ziZ8sJ_YRuydivkcLR77Y8d12EMIioXrpnXH3W9k/edit",
+    "headingYear": "2025-26",
+    "note": "The II-II sheets specify 21-12-2026 in every effective date field. Use that date for 2026-27. PD is listed in the timetable only. H&M, Sports and Counselling are activities outside the common course table."
   }
 }

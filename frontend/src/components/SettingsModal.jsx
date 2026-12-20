@@ -77,6 +77,7 @@ export default function SettingsModal({ isOpen, onClose, user, onUserUpdated, on
   const [activeTab, setActiveTab] = useState(initialTab || 'profile');
 
   // Profile & Baseline state
+  const [catalog, setCatalog] = useState({});
   const [sections, setSections] = useState(DEFAULT_SECTIONS);
   const [selectedSectionId, setSelectedSectionId] = useState(user?.section_id || 3);
   const [attended, setAttended] = useState(user?.baseline_attended || 0);
@@ -197,6 +198,7 @@ export default function SettingsModal({ isOpen, onClose, user, onUserUpdated, on
   const loadSections = async () => {
     try {
       const data = await api.getSections();
+      setCatalog(data?.semesterSections || {});
       if (data?.sections?.length) {
         setSections(data.sections);
       }
@@ -878,7 +880,7 @@ export default function SettingsModal({ isOpen, onClose, user, onUserUpdated, on
                 >
                   {sections.map(sec => (
                     <option key={sec.id} value={sec.id}>
-                      {sec.branch} - Section {sec.section_label} ({sec.weekly_periods} periods/wk)
+                      {sec.branch} - Section {sec.section_label} · 2-1 {sec.weekly_periods || 0}p/wk · 2-2 {catalog[sec.branch]?.[sec.section_label] ? catalog[sec.branch][sec.section_label].periods + 'p/wk' : 'manual'}
                     </option>
                   ))}
                 </select>

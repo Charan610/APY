@@ -1,3 +1,4 @@
+import json
 import os
 import re
 from datetime import date
@@ -81,6 +82,21 @@ def test_transition(tmp_path, monkeypatch):
     revised = change('schedule', 13, when='2027-01-11', slots=slots[:1])
     assert revised['summary']['total'] == 4
     assert len(revised['revisions']) == 2
+    # Existing builds duplicated the current schedule in the section archive.
+    with database.get_db() as db:
+        stored = json.loads(db.execute('SELECT records FROM semester_records').fetchone()[0])
+        assert '1' not in stored['sections']
+        stored['sections']['1'] = stored['manual']
+        db.execute('UPDATE semester_records SET records=?', (json.dumps(stored),))
+        db.execute("INSERT INTO sections VALUES(2,'CSG','B','2027-01-01',CURRENT_TIMESTAMP)")
+    student = dict(id=1, section_id=2, branch='CSG', section_label='B')
+    transferred = semester.ledger(student, semester.Change(action='activate', version=14))
+    assert not transferred['revisions']
+    assert transferred['summary'] == revised['summary']
+    restored = semester.ledger({**student, 'section_id': 1, 'section_label':'A'},
+                               semester.Change(action='activate', version=15))
+    assert restored['revisions'] == revised['revisions']
+    assert restored['marks'] == revised['marks']
 
 
 def test_official_alias_and_threshold():
@@ -89,3 +105,51 @@ def test_official_alias_and_threshold():
     assert slots[0]['code'] == 'B23CS2204'
     assert semester.calculate_bunk_stats(9, 10)['safe_to_miss'] == 2
     assert semester.calculate_bunk_stats(7, 10)['must_attend_next'] == 2
+
+
+@pytest.mark.parametrize('branch,section,totals', [
+    ('CSE','A',[8,8,6,6,6,4]), ('CSE','B',[8,8,6,6,6,4]),
+    ('CSE','C',[8,6,6,8,6,4]), ('CSE','D',[6,8,6,8,6,4]),
+    ('CSE','E',[6,8,6,8,6,4]), ('AIML','A',[7,8,6,8,6,4]),
+    ('AIML','B',[8,8,6,7,6,4]), ('AIML','C',[8,8,6,7,6,4]),
+    ('AIML','D',[8,7,6,8,6,4]), ('CIC','A',[8,6,6,8,6,4]),
+])
+def test_december_section_schedule(branch, section, totals):
+    data = semester.BRANCHES[branch]
+    revisions = data['sectionTimetables'][section]
+    assert not semester.day_slots(revisions, date(2026,12,20))
+    codes = {s['courseCode'] for s in data['subjects']}
+    week = revisions['2026-12-21']
+    assert {s['code'] for s in week} == codes | {'PD'}
+    activities = data['sectionInfo'][section]['activities']
+    sports = [slot['day'] for slot in activities if slot['label'] == 'Sports']
+    assert sports == [0,1,2]
+    assert [slot['day'] for slot in activities if slot['label'] == 'Counselling'] == [3,4]
+    for i, total in enumerate(totals):
+        slots = semester.day_slots(revisions, date(2026,12,21+i))
+        assert sum(s['periods'] for s in slots) == total
+        assert all(a['end'] <= b['start'] for a,b in zip(slots,slots[1:]))
+        for slot in slots:
+            start, end = [sum(x*y for x,y in zip(map(int,slot[k].split(':')), (60,1))) for k in ('start','end')]
+            assert end-start == slot['periods']*45
+            assert end <= 720 or start >= 810
+
+
+def test_section_catalog_and_ledger(tmp_path,monkeypatch):
+    monkeypatch.setattr(database,'DB_PATH',str(tmp_path/'schedule.db'))
+    monkeypatch.setattr(database,'is_turso_configured',lambda:False)
+    monkeypatch.setattr(database,'_local_schema_initialized',True)
+    database.init_db()
+    client=TestClient(app)
+    catalog=client.get('/api/sections').json()
+    assert len(catalog['sections']) == 10
+    assert catalog['semesterSections']['AIML']['C']['room']=='W-104'
+    assert len(client.get('/api/sections').json()['sections']) == 10
+    row=next(s for s in catalog['sections'] if s['branch']=='AIML' and s['section_label']=='C')
+    assert not client.get(f"/api/sections/{row['id']}/timetable").json()['blocks']
+    register=client.post('/api/auth/register',json=dict(register_number='TESTAIMLC',pin='5891',section_id=row['id'],dpdp_consent=True))
+    client.headers['Authorization']='Bearer '+register.json()['token']
+    term=client.post('/api/semester',json=dict(action='activate',version=0)).json()
+    assert term['sectionInfo']['room']=='W-104'
+    assert semester.day_slots(term['revisions'],date(2026,12,22))[-1]['room']=='C-402'
+    assert term['summary']['total']==0

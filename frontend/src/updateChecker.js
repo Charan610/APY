@@ -1,4 +1,4 @@
-export const CURRENT_APP_VERSION = '1.5.0';
+export const CURRENT_APP_VERSION = '1.5.1';
 export const CURRENT_APP_BUILD_DATE = 'December 16, 2026';
 export const GITHUB_RELEASES_URL = 'https://api.github.com/repos/Charan610/APY/releases/latest';
 

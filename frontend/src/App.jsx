@@ -1,19 +1,19 @@
+import { useBrowserReminders } from '../../shared/useBrowserReminders';
 import Semester from '../../shared/Semester';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { api, getStoredUser, getAuthToken, setAuthToken, setStoredUser, checkIsAdmin } from './api';
 import Header from './components/Header';
 import AuthModal from './components/AuthModal';
-import TodayTab from './components/TodayTab';
-import DashboardTab from './components/DashboardTab';
-import TimetableTab from './components/TimetableTab';
-import ForecastTab from './components/ForecastTab';
 import OfflineBanner from './components/OfflineBanner';
 import LiquidNavbar from './components/LiquidNavbar';
 import AppLaunchExperience from './components/AppLaunchExperience';
 import { registerServiceWorker } from './notifications';
 import { checkForAppUpdate, getCachedAppUpdate, installAppUpdate, CURRENT_APP_VERSION } from './updateChecker';
-import BrandLogo from './components/BrandLogo';
 
+const DashboardTab = lazy(() => import('./components/DashboardTab'));
+const TimetableTab = lazy(() => import('./components/TimetableTab'));
+const ForecastTab = lazy(() => import('./components/ForecastTab'));
+const TodayTab = lazy(() => import('./components/TodayTab'));
 const SettingsModal = lazy(() => import('./components/SettingsModal'));
 const NotificationPromptModal = lazy(() => import('./components/NotificationPromptModal'));
 const AdminModal = lazy(() => import('./components/AdminModal'));
@@ -24,6 +24,7 @@ export default function App() {
   const [hasUpdate, setHasUpdate] = useState(() => Boolean(getCachedAppUpdate()?.hasUpdate));
   const [updateInfo, setUpdateInfo] = useState(() => getCachedAppUpdate());
   const [summary, setSummary] = useState(() => {
+    if (!getAuthToken()) return null;
     try {
       const cached = localStorage.getItem('apy_summary_cache');
       return cached ? JSON.parse(cached) : null;
@@ -41,7 +42,7 @@ export default function App() {
     } catch {}
     return 'today';
   });
-  const [loading, setLoading] = useState(false);
+
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState('profile');
   const [showNotifPrompt, setShowNotifPrompt] = useState(false);
@@ -118,11 +119,12 @@ export default function App() {
       }
     }).catch(() => {});
 
-    // Sync device version
-    api.syncUserDevice('web', CURRENT_APP_VERSION).catch(() => {});
 
     // Listen for auth expiration events
     const handleAuthExpired = () => {
+      setSummary(null);
+      setTermSummary(undefined);
+      setShowNotifPrompt(false);
       setUser(null);
       setAuthToken(null);
       setStoredUser(null);
@@ -131,63 +133,11 @@ export default function App() {
     return () => window.removeEventListener('apy_auth_expired', handleAuthExpired);
   }, []);
 
-  // 3. Live in-app reminder scheduler for active browser tabs & PWAs
   useEffect(() => {
-    if (!user) return;
-    const firedMinutes = new Set();
+    if (user?.id && getAuthToken()) api.syncUserDevice('web', CURRENT_APP_VERSION).catch(() => {});
+  }, [user?.id]);
 
-    const checkReminders = async () => {
-      try {
-        if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') {
-          return;
-        }
-
-        const now = new Date();
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        const currentTimeStr = `${hours}:${minutes}`;
-
-        if (firedMinutes.has(currentTimeStr)) return;
-
-        const config = await api.getNotificationConfig().catch(() => null);
-        if (!config || !config.enabled || !Array.isArray(config.active_times)) return;
-
-        const matchingTime = config.active_times.find(t => t.time_of_day === currentTimeStr);
-        if (matchingTime) {
-          firedMinutes.add(currentTimeStr);
-          try {
-            if ('serviceWorker' in navigator) {
-              const reg = await navigator.serviceWorker.ready;
-              reg.showNotification('Attendance Tracker ⏰', {
-                body: 'Did you attend your classes today? Tap to record your attendance.',
-                icon: '/favicon.svg',
-                badge: '/favicon.svg',
-                tag: `attendance-reminder-${currentTimeStr}`,
-                renotify: true,
-                data: { url: '/?tab=today' }
-              });
-            } else {
-              new Notification('Attendance Tracker ⏰', {
-                body: 'Did you attend your classes today? Tap to record your attendance.',
-                icon: '/favicon.svg'
-              });
-            }
-          } catch (notifErr) {
-            new Notification('Attendance Tracker ⏰', {
-              body: 'Did you attend your classes today? Tap to record your attendance.',
-              icon: '/favicon.svg'
-            });
-          }
-        }
-      } catch (e) {
-        // Non-blocking catch
-      }
-    };
-
-    checkReminders();
-    const interval = setInterval(checkReminders, 10000);
-    return () => clearInterval(interval);
-  }, [user]);
+  useBrowserReminders(api, user?.register_number, Boolean(user));
 
   const checkNotificationPromptEligibility = async () => {
     try {
@@ -205,19 +155,13 @@ export default function App() {
   };
 
   const initSession = async () => {
-    // Immediate dismissal: never block UI on remote requests
-    setLoading(false);
 
     const token = getAuthToken();
     if (!token) return;
 
     try {
-      // Parallelize profile verification & summary fetching in background
-      const [userData, summaryData] = await Promise.all([
-        api.getMe().catch(() => null),
-        api.getSummary().catch(() => null)
-      ]);
-
+      const userData = await api.getMe();
+      if (token !== getAuthToken()) return;
       if (userData && userData.user) {
         const u = {
           ...userData.user,
@@ -225,12 +169,6 @@ export default function App() {
         };
         setUser(u);
         setStoredUser(u);
-        if (summaryData) {
-          setSummary(summaryData);
-          try {
-            localStorage.setItem('apy_summary_cache', JSON.stringify(summaryData));
-          } catch {}
-        }
         checkNotificationPromptEligibility();
       }
     } catch (err) {
@@ -261,14 +199,19 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (termSummary === null && user) loadSummary();
+  }, [termSummary === null, user?.id, user?.section_id]);
+
   const handleAuthSuccess = (authenticatedUser) => {
+    setSummary(null);
+    setTermSummary(undefined);
     const u = {
       ...authenticatedUser,
       is_admin: checkIsAdmin(authenticatedUser)
     };
     setUser(u);
     setStoredUser(u);
-    loadSummary();
     checkNotificationPromptEligibility();
     if (checkIsAdmin(u)) {
       try {
@@ -288,6 +231,7 @@ export default function App() {
     setStoredUser(null);
     setUser(null);
     setSummary(null);
+    setTermSummary(undefined);
     setActiveTab('today');
     setShowNotifPrompt(false);
     setHasPlayedIntro(false);
@@ -297,22 +241,6 @@ export default function App() {
       sessionStorage.removeItem('apy_intro_played');
     } catch {}
   };
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', background: 'var(--bg)', color: 'var(--ink)' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{ animation: 'pulse 1.5s ease-in-out infinite' }}>
-            <BrandLogo size={56} />
-          </div>
-          <div className="font-serif" style={{ fontSize: '1.15rem', fontWeight: 700 }}>
-            <span style={{ color: '#c5a059' }}>ATT</span> <span style={{ color: 'var(--brand-forest)' }}>PER Y</span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--ink-soft)', fontFamily: 'var(--font-mono)' }}>Academic Ledger</div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="app-viewport">
@@ -402,35 +330,37 @@ export default function App() {
 
             <main>
               <Semester key={user.register_number + ':' + user.section_id} account={user.register_number} api={api} tab={activeTab} onTerm={setTermSummary}>
-              {activeTab === 'today' && (
-                <TodayTab
-                  user={user}
-                  summary={summary}
-                  onAttendanceUpdated={handleAttendanceUpdated}
-                  attendanceTargetRef={attendanceTargetRef}
-                  isWidgetVisible={isWidgetVisible}
-                />
-              )}
+                <Suspense fallback={<p role="status">Loading 2-1…</p>}>
+                {activeTab === 'today' && (
+                  <TodayTab
+                    user={user}
+                    summary={summary}
+                    onAttendanceUpdated={handleAttendanceUpdated}
+                    attendanceTargetRef={attendanceTargetRef}
+                    isWidgetVisible={isWidgetVisible}
+                  />
+                )}
 
-              {activeTab === 'dashboard' && (
-                <DashboardTab
-                  summary={summary}
-                  user={user}
-                />
-              )}
+                {activeTab === 'dashboard' && (
+                  <DashboardTab
+                    summary={summary}
+                    user={user}
+                  />
+                )}
 
-              {activeTab === 'timetable' && (
-                <TimetableTab
-                  user={user}
-                  onTimetableUpdated={loadSummary}
-                />
-              )}
+                {activeTab === 'timetable' && (
+                  <TimetableTab
+                    user={user}
+                    onTimetableUpdated={loadSummary}
+                  />
+                )}
 
-              {activeTab === 'forecast' && (
-                <ForecastTab
-                  user={user}
-                />
-              )}
+                {activeTab === 'forecast' && (
+                  <ForecastTab
+                    user={user}
+                  />
+                )}
+                </Suspense>
               </Semester>
             </main>
 

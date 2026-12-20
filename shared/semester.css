@@ -181,3 +181,80 @@
     letter-spacing: 0.035em;
   }
 }
+.term-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(2px, 1vw, 8px);
+  margin: 1rem 0;
+}
+.term-week button {
+  font-size: clamp(0.66rem, 2.8vw, 0.85rem);
+  padding: 0.55rem 0;
+}
+.term-week span {
+  display: block;
+  font-size: 1rem;
+  margin-top: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.term-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.term-progress progress {
+  flex: 1;
+  min-width: 40px;
+  width: 0;
+  accent-color: var(--brand-forest);
+}
+.term-date button[aria-label] {
+  font-size: 1.4rem;
+  min-width: 44px;
+  padding: 0;
+}
+.term-shell button[data-mark][aria-pressed='true'] {
+  opacity: 1;
+}
+.term-shell button[data-mark='present'][aria-pressed='true'] {
+  background: #12664d;
+}
+.term-shell button[data-mark='absent'][aria-pressed='true'] {
+  background: #a03342;
+}
+.term-shell :focus-visible {
+  outline: 3px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+.term-shell [hidden] {
+  display: none;
+}
+.term-week.section-days {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.section-block {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.section-block time {
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-soft);
+}
+.section-block small,
+.term-card .slot-time {
+  display: block;
+  margin: 0.25rem 0 0;
+}
+.section-editor > summary {
+  padding: 1rem;
+  cursor: pointer;
+  color: var(--brand-forest);
+  background: var(--surface);
+  border-radius: 14px;
+  font-weight: 600;
+}

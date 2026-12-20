@@ -58,6 +58,13 @@ export function getAuthToken() {
 }
 
 export function setAuthToken(token) {
+  if (token !== inMemoryToken) {
+    apiCache.invalidate();
+    try {
+      localStorage.removeItem('apy_summary_cache');
+      localStorage.removeItem('apy_logs_cache');
+    } catch {}
+  }
   if (token && token !== 'undefined' && token !== 'null' && String(token).trim() !== '') {
     const clean = String(token).trim();
     inMemoryToken = clean;
@@ -163,11 +170,17 @@ async function request(endpoint, options = {}, retried = false) {
     clearTimeout(timeoutId);
 
     const data = await response.json().catch(() => ({}));
+    if (token !== getAuthToken() && endpoint !== '/auth/logout') {
+      throw new Error('Session changed. Please try again.');
+    }
     if (!response.ok) {
-      const err = new Error(data.detail || data.message || `Request failed with status ${response.status}`);
+      const detail = Array.isArray(data.detail)
+        ? data.detail.map(issue => issue.msg).join(' · ')
+        : data.detail;
+      const err = new Error(detail || data.message || `Request failed with status ${response.status}`);
       err.status = response.status;
       err.detail = data.detail;
-      if (response.status === 401 && typeof window !== 'undefined') {
+      if (response.status === 401 && token && token === getAuthToken() && !['/auth/login', '/auth/logout'].includes(endpoint) && typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('apy_auth_expired', { detail: { message: data.detail } }));
       }
       throw err;
@@ -181,6 +194,7 @@ async function request(endpoint, options = {}, retried = false) {
     // Retry once for transient network drops on mobile ONLY for GET requests, not mutations
     if (!retried && (options.method === 'GET' || !options.method) && (err.name === 'TypeError' || err.message?.toLowerCase().includes('fetch'))) {
       await new Promise(r => setTimeout(r, 400));
+      if (token !== getAuthToken()) throw new Error('Session changed.');
       return request(endpoint, options, true);
     }
     if (err.name === 'TypeError' && err.message?.toLowerCase().includes('fetch')) {
@@ -193,6 +207,16 @@ async function request(endpoint, options = {}, retried = false) {
   }
 }
 
+let reminderGeneration = 0;
+async function savePreferences(payload) {
+  const result = await request('/notifications/preferences', {
+    method: 'POST', body: JSON.stringify(payload)
+  });
+  reminderGeneration++;
+  apiCache.invalidate('reminders');
+  return result;
+}
+
 export const api = {
   semester: change => request('/semester', change
     ? {method:'POST', body: JSON.stringify(change), timeoutMs: 15000}
@@ -201,11 +225,13 @@ export const api = {
   register: (payload) => request('/auth/register', { method: 'POST', body: JSON.stringify({ platform: getClientPlatform(), ...payload }) }),
   login: (payload) => request('/auth/login', { method: 'POST', body: JSON.stringify({ platform: getClientPlatform(), ...payload }) }),
   logout: async () => {
+    const previous = getAuthToken();
     try {
       await request('/auth/logout', { method: 'POST' });
     } catch (e) {
       console.warn('Logout server note:', e);
     }
+    if (getAuthToken() !== previous) return;
     setAuthToken(null);
     setStoredUser(null);
     apiCache.invalidate();
@@ -336,15 +362,16 @@ export const api = {
   getPlatformStats: () => request('/admin/platform-stats'),
 
   // Daily Reminder Notifications
-  getNotificationConfig: () => request('/notifications/config'),
-  saveNotificationConfig: (payload) => request('/notifications/preferences', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  }),
-  updateNotificationPreferences: (payload) => request('/notifications/preferences', {
-    method: 'POST',
-    body: JSON.stringify(payload)
-  }),
+  getNotificationConfig: async ({cached = false} = {}) => {
+    const entry = apiCache.get('reminders');
+    if (cached && entry && !entry.isStale) return entry.data;
+    const generation = reminderGeneration;
+    const config = await request('/notifications/config');
+    if (generation === reminderGeneration) apiCache.set('reminders', config, 300000);
+    return config;
+  },
+  saveNotificationConfig: savePreferences,
+  updateNotificationPreferences: savePreferences,
   savePushSubscription: (payload) => request('/notifications/subscribe', {
     method: 'POST',
     body: JSON.stringify(payload)

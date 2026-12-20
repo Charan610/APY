@@ -3,6 +3,7 @@ from pydantic import BaseModel, Field
 from typing import List, Optional
 from database import get_db
 from auth import get_current_user
+from routers.semester import BRANCHES
 from routers.attendance_routes import invalidate_section_blocks_cache
 
 router = APIRouter(prefix="/sections", tags=["Sections"])
@@ -38,7 +39,33 @@ def list_sections():
             """
         )
         rows = cursor.fetchall()
-        return {"sections": [dict(r) for r in rows]}
+        catalog = {
+            branch: {label: {
+                'room': data.get('sectionInfo', {}).get(label, {}).get('room'),
+                'effective': min(revisions),
+                'periods': sum(slot['periods'] for slot in revisions[max(revisions)] if slot['code'] != 'BREAK')
+            } for label, revisions in data['sectionTimetables'].items() if revisions}
+            for branch, data in BRANCHES.items()
+            if data['curriculumStatus'] == 'verified_official_course_table' and data['sectionTimetables']
+        }
+        sections = [dict(row) for row in rows]
+        known = {(row['branch'], row['section_label']) for row in sections}
+        missing = [(branch, label, info['effective'])
+                   for branch, labels in catalog.items() for label, info in labels.items()
+                   if (branch, label) not in known]
+        if missing:
+            # Create only section identities. The 2-1 timetable stays in timetable_blocks.
+            values = ','.join('(?,?,?)' for _ in missing)
+            cursor.execute(
+                f'INSERT INTO sections(branch,section_label,effective_from) VALUES {values} '
+                'ON CONFLICT(branch,section_label) DO NOTHING',
+                tuple(value for item in missing for value in item))
+            cursor.execute('SELECT id, branch, section_label, effective_from FROM sections')
+            for row in cursor.fetchall():
+                if (row['branch'], row['section_label']) not in known:
+                    sections.append(dict(row, block_count=0, weekly_periods=0))
+            sections.sort(key=lambda row: (row['branch'], row['section_label']))
+        return {"sections": sections, "semesterSections": catalog}
 
 @router.get("/{section_id}/timetable")
 def get_section_timetable(section_id: int):

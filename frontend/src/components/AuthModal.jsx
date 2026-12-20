@@ -13,6 +13,7 @@ export default function AuthModal({ onAuthSuccess }) {
     { id: 5, branch: 'CSE', section_label: 'E', weekly_periods: 34 }
   ];
 
+  const [catalog, setCatalog] = useState({});
   const [second, setSecond] = useState(true);
   const [mode, setMode] = useState('login');
   const [sections, setSections] = useState(DEFAULT_SECTIONS);
@@ -45,6 +46,7 @@ export default function AuthModal({ onAuthSuccess }) {
   const loadSections = async () => {
     try {
       const data = await api.getSections();
+      setCatalog(data.semesterSections || {});
       if (data.sections && data.sections.length > 0) {
         setSections(data.sections);
       }
@@ -106,7 +108,7 @@ export default function AuthModal({ onAuthSuccess }) {
 
     const bAtt = parseInt(baselineAttended) || 0;
     const bTot = parseInt(baselineTotal) || 0;
-    if (bTot < bAtt) {
+    if (!second && bTot < bAtt) {
       setError('Baseline total cannot be less than attended.');
       return;
     }
@@ -131,13 +133,18 @@ export default function AuthModal({ onAuthSuccess }) {
         payload.custom_branch = customBranch.trim().toUpperCase();
         payload.custom_section_label = customSectionLabel.trim().toUpperCase();
         if (!second) payload.custom_blocks = customBlocks;
+        else if (catalog[payload.custom_branch]?.[payload.custom_section_label]) {
+          payload.custom_effective_from = catalog[payload.custom_branch][payload.custom_section_label].effective;
+        }
       } else {
         payload.section_id = parseInt(selectedSectionId);
       }
 
       if (second) Object.assign(payload, {baseline_attended:0, baseline_total:0, baseline_date:null});
       const data = await api.register(payload);
-      if (second) sessionStorage.setItem('apy_start_term', data.user.register_number);
+      if (second) {
+        try { sessionStorage.setItem('apy_start_term', data.user.register_number); } catch {}
+      }
       setAuthToken(data.token);
       setStoredUser(data.user);
       onAuthSuccess(data.user);
@@ -309,6 +316,8 @@ export default function AuthModal({ onAuthSuccess }) {
                     style={{ padding: '0.4rem 0.2rem', fontSize: '0.75rem' }}
                     onClick={() => {
                       setCustomBranch(b);
+                      setCustomSectionLabel('');
+                      setCustomBlocks([]);
                       if (b === 'CSE') {
                         setIsCustomSection(false);
                       } else {
@@ -331,7 +340,7 @@ export default function AuthModal({ onAuthSuccess }) {
                   >
                     {sections.filter(s => s.branch === 'CSE').map((s) => (
                       <option key={s.id} value={s.id}>
-                        CSE — Section {s.section_label} {!second && '(' + s.weekly_periods + ' periods/wk)'}
+                        CSE — Section {s.section_label} {second ? catalog.CSE?.[s.section_label]?.room : '(' + s.weekly_periods + ' periods/wk)'}
                       </option>
                     ))}
                   </select>
@@ -360,6 +369,12 @@ export default function AuthModal({ onAuthSuccess }) {
                     </div>
                     <div>
                       <label className="form-label">Section Name / Letter</label>
+                      {second && catalog[customBranch] && <div className="term-line">
+                        {Object.entries(catalog[customBranch]).map(([label, info]) => (
+                          <button type="button" key={label} className={customSectionLabel === label ? 'btn btn-primary' : 'btn btn-secondary'}
+                            onClick={() => setCustomSectionLabel(label)}>{label} · {info.room}</button>
+                        ))}
+                      </div>}
                       <input
                         type="text"
                         className="form-control"
@@ -371,6 +386,11 @@ export default function AuthModal({ onAuthSuccess }) {
                     </div>
                   </div>
 
+                  {second && customSectionLabel && <p>
+                    {catalog[customBranch]?.[customSectionLabel.trim()]
+                      ? 'Section timetable will load automatically.'
+                      : 'Set up your own week after registration.'}
+                  </p>}
                   {!second && <><div style={{ fontSize: '0.75rem', color: 'var(--ink-soft)', marginBottom: '0.65rem' }}>
                     Define timetable now (or edit anytime later in the <strong>Timetable</strong> tab):
                   </div>
@@ -379,7 +399,7 @@ export default function AuthModal({ onAuthSuccess }) {
                     onSave={(blocks) => setCustomBlocks(blocks)}
                     showHeader={false}
                   /></>}
-                  {customBlocks.length > 0 && (
+                  {!second && customBlocks.length > 0 && (
                     <div style={{ marginTop: '0.5rem', color: 'var(--good)', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                       <CheckCircle2 size={13} /> {customBlocks.length} periods configured for {customBranch}-{customSectionLabel || 'Section'}
                     </div>
